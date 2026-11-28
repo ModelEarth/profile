@@ -1,0 +1,25 @@
+# The talk circle on this page (index.html, data-talk on #fullscreen, added by localsite.js initFullscreenTalk), over
+# the Impact Map, where localsite.js agentsLocal() allows Claude's replies. It shows these brief questions one at a time
+# in large type. A tap has the voice widget ask the shown question aloud and listen, and Claude replies as the context
+# below asks. Its Locations commands (engine/info/locations.md) show the Impact Map and the impact tables.
+
+context: >-
+  I'm talking with you through the conversation circle on Model Earth's
+  Sector Analysis page, over a world map of greenhouse gas emission factors
+  by country, with tables of each place's industries, their impacts and
+  their suppliers below. It asks brief questions about places, the
+  industries there and their environmental impacts, and it's asking me
+  the question that follows. When I answer, reply in two or three short
+  sentences, linking what I said to the industries and impacts this page
+  shows. Where a table or the map would help, show it with the Location
+  Impacts actions. Then ask one easy follow-up question about what I said.
+
+questions:
+  - text: "Which country's industries would you like to explore?"
+  - text: "What does your state make the most of?"
+  - text: "Which industry near you would you like to be greener?"
+  - text: "Where do you think your clothes were made?"
+  - text: "Which place do you think has the cleanest factories?"
+  - text: "What's one product you buy every week?"
+  - text: "Which industries supply your favorite food?"
+  - text: "How do you think electricity is made in your state?"

@@ -1,8 +1,7 @@
 // World map of the Cornerstone GHG emission factors, across the top of profile/footprint/ (#footprintMap in index.html,
 // inside localsite's #fullscreen, so it fills the window below the header and search filters as on trade/advantage/).
 // Built on the shared map in ../js/profile-map.js and ../css/profile-map.css (also used by trade/advantage/),
-// with the data loaders of js/cornerstone-report.js (window.CornerstoneData). Pages without #footprintMap
-// (engine/index.html) skip it.
+// with the data loaders of js/cornerstone-report.js (window.CornerstoneData). CSS in css/footprint-map.css.
 //
 // Hash: gas=CO2 (one of the 8 emission columns, TotalGHGs when absent), mapview=region | change | level | world | share (region when absent),
 // year=2025 (2024 to 2026, otherwise 2026, from the page's #year-select), maprank=top | bottom (the 10 highest or lowest in the view, all when absent),
@@ -14,9 +13,14 @@
 // In 2026-rc, 2025 and 2026 are the 2024 factors inflation-adjusted with one US price index per sector, so each
 // sector changes by the same percent in every country, and a country's change comes only from its sector mix.
 // With the US or a state, the US states are drawn over the US, and a click on one chooses it.
-(function () {
+//
+// Runs on load when the page has #footprintMap. js/footprint-layout.js calls window.initFootprintMap() again after
+// adding #footprintMap on pages without one ("Impact Map" in the section menu). It builds the map once.
+(function initFootprintMap() {
+  window.initFootprintMap = initFootprintMap;
   const holder = document.getElementById('footprintMap');
-  if (!holder || !window.ProfileMap || !window.CornerstoneData || typeof L === 'undefined' || typeof d3 === 'undefined') return;
+  if (!holder || holder.dataset.mapBuilt || !window.ProfileMap || !window.CornerstoneData || typeof L === 'undefined' || typeof d3 === 'undefined') return;
+  holder.dataset.mapBuilt = 'true';
   const PM = window.ProfileMap;
   const CD = window.CornerstoneData;
 

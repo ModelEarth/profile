@@ -1,0 +1,106 @@
+/* The Impact Map (js/footprint-map.js): Cornerstone emission factors by country, world region or US state.
+   Loaded by js/footprint-layout.js. On profile/footprint/index.html the map fills localsite's #fullscreen (.footprint-map-wrap).
+   Elsewhere (engine/index.html), "Impact Map" in the section menu (#footprintWidgetList) adds it under the menu (.footprint-map-inline).
+   Its panel and legend float over it, or stack below it when narrow. */
+#footprintMap { position: relative; flex: 1 1 auto; width: 100%; container-type: inline-size; }
+#footprintMapCanvas { position: absolute; inset: 0; background: var(--bg-primary, #f8fafc); }
+#footprintMapPanel { position: absolute; top: 12px; left: 12px; z-index: 1000; width: 250px; max-height: calc(100% - 110px);
+  overflow-y: auto; padding: 10px 12px; font-size: 13px; box-sizing: border-box; }
+#footprintMapPanel .fm-title { font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+#footprintMapPanel .fm-subtitle { font-weight: 700; margin: 10px 0 4px; }
+#footprintMapPanel .fm-field, #footprintMapLegend .fm-field { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; color: var(--map-muted); font-size: 11px; }
+#footprintMapPanel select, #footprintMapLegend select { width: 100%; height: 28px; padding: 0 6px; font-size: 13px; border: 1px solid var(--map-border-strong); border-radius: 6px;
+  background: transparent; color: var(--map-text); }
+.dark #footprintMapPanel select option, .dark #footprintMapLegend select option { background: #262628; }
+#footprintMapPanel .fm-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; }
+#footprintMapPanel .fm-row:first-child { margin: 0 0 8px; }
+#footprintMapPanel .fm-toggle {display: inline-flex; border: 1px solid var(--map-border-strong); border-radius: 6px; overflow: hidden; }
+#footprintMapPanel .fm-toggle button { border: 0; padding: 4px 8px; font-size: 12px; background: transparent; color: var(--map-text); cursor: pointer; }
+#footprintMapPanel .fm-toggle button + button { border-left: 1px solid var(--map-border-strong); }
+#footprintMapPanel .fm-toggle button.active { background: #4a0012; color: #fff; }
+#footprintMapPanel .fm-check { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+#footprintMapByRegion { align-self: flex-start; margin: 8px 0 4px; }
+#footprintMapPanel .fm-note { font-size: 12px; color: #b45309; }
+#footprintMapPanel .fm-note:empty { display: none; }
+.fm-region { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 4px; cursor: pointer; }
+.fm-region:hover { background: var(--map-hover); }
+.fm-region.is-selected { font-weight: 700; box-shadow: inset 3px 0 0 #0366d6; }
+.fm-region i { flex: 0 0 12px; height: 12px; border-radius: 3px; border: 1px solid var(--map-border-strong); }
+.fm-region span { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-region b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.fm-region em { flex: 0 0 16px; font-style: normal; text-align: right; color: var(--map-muted); font-variant-numeric: tabular-nums; }
+#footprintMapPanel .fm-radios { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--map-text); }
+#footprintMapPanel .fm-radios label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+#footprintMapPanel .fm-hint { font-size: 11px; color: var(--map-muted); margin-bottom: 4px; }
+#footprintMapPanel .fm-hint:empty, #footprintMapRanked:empty { display: none; }
+#footprintMapRanked { margin-bottom: 4px; }
+/* The top or bottom 10: rows reach into the panel's left padding, with a narrower rank column, so the color squares sit 20px further left */
+#footprintMapRanked .fm-region { margin-left: -12px; padding-left: 2px; }
+#footprintMapRanked .fm-region em { flex-basis: 12px; margin-right: -2px; font-size: 11px; }
+.fm-rank-badge { display: flex; align-items: center; justify-content: center; border-radius: 999px; background: #0f172a; color: #fff;
+  font-size: 11px; font-weight: 700; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); box-sizing: border-box; }
+.dark .fm-rank-badge { background: #f8fafc; color: #0f172a; border-color: #18181b; }
+/* Name tags (showPlaceTags in js/footprint-map.js): over a country covered by its states (US), and over the chosen state.
+   The marker is 0 by 0 at the tag's point, and the span is centered on it. The active tag is the current choice. */
+.fm-place-tag span { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); white-space: nowrap; padding: 5px 12px;
+  background: #0f172a; color: #fff; font-size: 15px; font-weight: 700; letter-spacing: 0.05em; line-height: 18px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); cursor: pointer; }
+.fm-place-tag span:hover, .fm-place-tag:focus-visible span { background: #334155; }
+/* The country's tag while one of its states is chosen: a lighter charcoal */
+.fm-place-tag:not(.is-active) span { background: #52525b; }
+.fm-place-tag:not(.is-active) span:hover, .fm-place-tag:not(.is-active):focus-visible span { background: #3f3f46; }
+.fm-place-tag:focus-visible { outline: none; }
+.fm-place-tag.is-below span { transform: translate(-50%, 14px); } /* Under a top or bottom 10 badge at the same point */
+#footprintMapPanel .cs-adjust { font-size: 12px; gap: 4px 6px; margin: 6px 0; }
+#footprintMapPanel .cs-info-body { font-size: 12px; padding: 6px 8px; }
+/* While the inflation info (.cs-info-button) is open, the panel widens to the map's width, up to 600px */
+#footprintMapPanel { transition: width 0.2s ease; }
+@container (min-width: 761px) {
+  #footprintMapPanel:has(.cs-info-body:not([hidden])) { width: min(600px, calc(100% - 24px)); }
+}
+#footprintMapLegend { width: 270px; font-size: 13px; max-height: calc(100% - 110px); overflow-y: auto; box-sizing: border-box; }
+#footprintMapLegend .fm-field { margin-bottom: 8px; font-size: 12px; }
+#footprintMapLegend .legend-title { font-size: 14px; line-height: 1.3; }
+@container (max-width: 760px) {
+  #footprintMap { height: auto; }
+  #footprintMapCanvas { position: relative; height: 380px; }
+  #footprintMapPanel, #footprintMapLegend { position: static; width: auto; max-height: none; margin: 8px 12px; }
+}
+
+/* Hidden from the section menu. On index.html, #fullscreen closes with it unless the Earth map is showing there. */
+#footprintMap.footprint-hidden { display: none !important; }
+/* Except with the talk circle in it (localsite.js addFullscreenTalk), which stays over the page's plain background */
+.footprint-map-wrap:has(> #footprintMap.footprint-hidden):not(.earthShown):not(:has(> .fullscreenTalk)) { display: none !important; }
+/* Its own stacking context, so Leaflet's panes (z-index 400 and up) stay under the voice widget's large words (z-index 1)
+   and the talk circle (101) in #fullscreen. data-words-stay keeps it in view under the words (voice-chat.js). */
+#fullscreen > #footprintMap { isolation: isolate; }
+
+/* Added by the section menu on pages without their own map: within the page's width, under the menu */
+.footprint-map-inline { position: relative; display: flex; flex-direction: column; clear: both; min-height: 560px; margin: 0 0 20px;
+  border: 1px solid var(--border-subtle, #e2e8f0); border-radius: 8px; overflow: hidden; }
+@media (max-width: 760px) { .footprint-map-inline { min-height: 0; } }
+
+/* Location Impacts (FootprintStage in js/footprint-layout.js, from the talk circle's Locations commands): the map fills
+   #fullscreen over the Earth map. z-index 0 keeps it under the voice widget's large words (z-index 1) and the talk circle. */
+.footprint-map-stage { position: absolute; inset: 0; z-index: 0; display: flex; flex-direction: column; }
+/* The tables, in page tabs in front of #fullscreen (localsite/css/page-tabs.css), with the page's own type size */
+.footprint-stage-tabs .pagetabs-panel { font-size: 14px; line-height: 1.45; }
+.footprint-stage-tabs .pagetabs-panel > div { margin: 0; }
+
+/* With the talk circle over the map (profile/footprint/ and the Location Impacts on other pages), the legend moves from
+   the upper right, where the circle is, to the lower left under the panel, 76px up so the talk circle's icon fits below
+   it (talk-circle.js dock), and the zoom buttons from the lower right, where the voice widget's controls are, to the
+   upper right. Each scrolls within half the map's height. */
+#fullscreen:has(> .fullscreenTalk, > .engine-talk) #footprintMapLegend { top: auto; right: auto; bottom: 76px; left: 12px; max-height: calc(50% - 82px); }
+#fullscreen:has(> .fullscreenTalk, > .engine-talk) #footprintMapPanel { max-height: calc(50% - 18px); transition: top 0.3s ease; }
+/* With the talk circle's icon in the upper left, the panel moves down below it. */
+#fullscreen:has(> .talk-circle-dock[data-pos="upper-left"]:not([hidden])) #footprintMapPanel { top: 76px; max-height: calc(50% - 82px); }
+#fullscreen:has(> .fullscreenTalk, > .engine-talk) #footprintMap .leaflet-bottom.leaflet-right { top: 0; bottom: auto; }
+#fullscreen:has(> .fullscreenTalk, > .engine-talk) #footprintMap .leaflet-bottom.leaflet-right .leaflet-control { margin: 12px 12px 0 0; }
+/* The layout's sections, before the Location Impacts borrow them, on a page that doesn't show them itself */
+.footprint-offstage[hidden] { display: none !important; }
+/* While the map covers the Earth map, the Earth map's control stack at the upper right (close, zoom and the search
+   filters' toggle, localsite.js stackEarthControls) steps aside: they'd show over the map's zoom buttons, and don't apply to it. */
+#fullscreen:has(> .footprint-map-stage > #footprintMap:not(.footprint-hidden)) > #mainEarthDisplay .earth-zoom-controls { visibility: hidden; }
+/* and the talk circle's icon in the lower left goes back down from above the Earth map's date bar (talk-circle.css) */
+#fullscreen:has(> .footprint-map-stage > #footprintMap:not(.footprint-hidden)) > .talk-circle-dock[data-pos="lower-left"] { bottom: 12px; }

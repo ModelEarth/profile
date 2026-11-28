@@ -238,6 +238,8 @@ Scripts in this file don't run there, so the page's scripts go in js/footprint.j
     <i class="material-icons">checklist</i>
   </div>
   <div id="footprintWidgetList" class="menuToggleMenu" style="display:none">
+    <!-- The map (js/footprint-map.js) is outside these sections: #fullscreen on index.html, or added here on first show elsewhere (js/footprint-layout.js) -->
+    <div class="menuToggleItem" data-section="footprintMap">Impact Map<span class="material-icons menuToggleCheck">check</span></div>
     <div class="menuToggleItem" data-section="tradeVizSection">Trade Visualizations<span class="material-icons menuToggleCheck">check</span></div>
     <div class="menuToggleItem" data-section="placeSection">Place and Year<span class="material-icons menuToggleCheck">check</span></div>
     <div class="menuToggleItem" data-section="cornerstoneSection">Cornerstone Emission Factors<span class="material-icons menuToggleCheck">check</span></div>
