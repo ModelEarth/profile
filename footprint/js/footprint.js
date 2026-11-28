@@ -560,6 +560,7 @@ function setRegionModeUI(on) {
 function leaveRegionView() {
   if (!regionView) return;
   regionView = null;
+  showMatrixDetails();
   showIndicatorYearNote();
   setRegionModeUI(false);
   // Back to the hash's source (a country or the World forced UN), and EPA's button shows again
@@ -567,18 +568,24 @@ function leaveRegionView() {
   markMatrixSource();
 }
 
+// A place's heading: "International Industries" for the World, otherwise e.g. "Georgia: All Industries"
+function regionHeading(region) {
+  return region.kind === 'world' ? 'International Industries' : `${region.label}: All Industries`;
+}
+
 async function showRegionView(region, run) {
   const info = document.getElementById('info');
   const outside = region.kind === 'world' || region.kind === 'country';
   const source = (outside || showsExiobase()) ? 'un' : 'epa';
   regionView = { region, source, outside };
+  showMatrixDetails(); // Hidden until the place's data is in
   showIndicatorYearNote();
   showSupportingIndustries(null);
   setRegionModeUI(true);
   matrixSource = source;
   matrixEpa = null;
   matrixExiobase = null;
-  info.innerHTML = `<h3 style="font-size:22px">${region.label}: All Industries</h3>`
+  info.innerHTML = `<h3 style="font-size:22px">${regionHeading(region)}</h3>`
     + (source === 'un' ? `Loading the Exiobase ${getExiobaseYear()} trade tables${region.kind === 'world' ? ` for ${EXIOBASE_PROCESSED_REGIONS.length} regions` : ''}...` : 'Loading...');
   try {
     const data = source === 'un' ? await unRegionData(region) : await epaRegionData(region);
@@ -612,7 +619,7 @@ async function showRegionView(region, run) {
     if (run === mainRun) showRegionDataSources();
   } catch (error) {
     console.error('All industries view failed', error);
-    if (run === mainRun) info.innerHTML = `<h3 style="font-size:22px">${region.label}: All Industries</h3><em>Could not load: ${error.message}</em>`;
+    if (run === mainRun) info.innerHTML = `<h3 style="font-size:22px">${regionHeading(region)}</h3><em>Could not load: ${error.message}</em>`;
   }
 }
 
@@ -712,7 +719,7 @@ function regionInfoHTML() {
   const view = regionView;
   const data = view.data;
   const label = view.region.label;
-  let html = `<h3 style="font-size:22px">${label}: All Industries</h3>`;
+  let html = `<h3 style="font-size:22px">${regionHeading(view.region)}</h3>`;
   const pick = view.outside ? '' : ' Click a commodity above for its own profile.';
   if (view.source === 'epa') {
     return html + `<b>Industries</b>: the direct impacts of ${label}'s industries (each one's impact per $1 times its output, D &times; q). `
@@ -867,17 +874,20 @@ async function showRegionMatrix(run) {
   if (matrixRank === 'coefficient' || (matrixRank === 'impact' && !matrixImpactShown())) matrixRank = 'spent';
   if (matrixRank === 'impact') await loadMatrixImpactLists();
   if (run !== mainRun) return;
-  const matrixData = currentMatrixList();
+  const matrixData = shownMatrixList();
   matrixTable = new Tabulator('#matrixTable', {
     data: matrixData,
     layout: 'fitColumns',
     placeholder: 'No industries with sales in this place.',
     columns: matrixTableColumns(),
-    initialSort: [{ column: matrixRank, dir: 'desc' }]
+    initialSort: [{ column: matrixRank, dir: 'desc' }],
+    rowFormatter: markMatrixHighlightRow
   });
   try { renderMatrixTreemap(matrixData); } catch (e) { console.warn('renderMatrixTreemap failed', e); }
+  markMatrixMore();
   setupMatrixToggles(true);
   showMatrixBarrier();
+  showMatrixDetails();
   showMatrixInfo();
   showMatrixSection();
 }
@@ -1273,7 +1283,7 @@ async function loadMatrixData(sector, analysis) {
     }
     showMatrixInfo();
     if (matrixRank === 'impact') await loadMatrixImpactLists();
-    const matrixData = currentMatrixList();
+    const matrixData = shownMatrixList();
     
     if ([matrixEpa.lists, matrixLists].some(lists => Object.values(lists).some(list => list.length > 0))) {
         // Create Tabulator table for matrix data
@@ -1290,6 +1300,7 @@ async function loadMatrixData(sector, analysis) {
       try {
         renderMatrixTreemap(matrixData);
       } catch (e) { console.warn('renderMatrixTreemap failed', e); }
+      markMatrixMore();
       setupMatrixToggles(!!outputQ);
       showMatrixBarrier();
     } else {
@@ -1325,26 +1336,248 @@ async function showMatrixSector(code) {
 }
 
 // An industry's own profile from the treemap. For the World or another country, whose Exiobase industries
-// have no profile there, the industry's first detail sector in the US national model (country=US, no state).
-async function showMatrixIndustry(code) {
+// have no profile there, the page stays on the place and outlines the industry's tile and table row instead
+// (highlight in the hash, without a reload); clicking it again clears that.
+// dropCountry (the name in a treemap tile) also closes the listed country's industries (countrydetail).
+function showMatrixIndustry(code, dropCountry) {
   if (!code) return;
   if (!regionView || !regionView.outside) return showMatrixSector(code);
-  const demand = await exiobaseNationalDemand(code);
-  if (!demand) { console.warn(`No USEEIO detail sector for Exiobase industry ${code}`); return; }
-  goHash({ country: 'US', demand: demand }, ['state']);
+  const drop = dropCountry && matrixCountryDetailCode() ? ['countrydetail'] : [];
+  if (matrixHighlightCode() === String(code)) goHashQuiet({}, ['highlight', ...drop]);
+  else { goHashQuiet({ highlight: code }, drop); matrixIndustryRegionsClosed = false; }
+  showMatrixHighlight();
+  if (drop.length || matrixCountryDetailCode()) showMatrixCountryDetail();
+  showMatrixIndustryRegions(true);
 }
-// An Exiobase industry as a demand in the US national model: its first detail sector there, e.g. 622000/US
-async function exiobaseNationalDemand(code) {
-  const codes = new Set((await getModelByName('USEEIOv2.0.1-411').sectors()).map(s => s.code));
-  const detail = (await exiobaseDetailsFor(code).catch(() => [])).find(c => codes.has(c));
-  return detail ? `${detail}/US` : null;
+// The industry outlined in the World or country view, from highlight in the hash
+function matrixHighlightCode() {
+  if (!regionView || !regionView.outside) return null;
+  const code = getHash().highlight;
+  return code ? String(code) : null;
 }
-// A country under an industry in the World treemap: that country, keeping the industry as the demand
-// (national model, so no state). With no matching USEEIO sector, any earlier demand is dropped.
-async function showMatrixCountry(country, code) {
-  const demand = code ? await exiobaseNationalDemand(code) : null;
-  if (demand) goHash({ country: country, demand: demand }, ['state']);
-  else goHash({ country: country }, ['demand']);
+function showMatrixHighlight() {
+  if (matrixTreemapLinks.redraw) matrixTreemapLinks.redraw();
+  [matrixTable, matrixCountryTable, matrixIndustryTable].forEach(table => {
+    if (table) try { table.getRows().forEach(row => row.reformat()); } catch (e) { /* table not built yet */ }
+  });
+}
+function markMatrixHighlightRow(row) {
+  const code = matrixHighlightCode();
+  row.getElement().classList.toggle('matrix-highlight', !!code && String(row.getData().sectorCode) === code);
+}
+
+// A country chosen in the World view (a country line in the treemap, or one in the Largest regions column):
+// its industries from the World's data in place of the World's table, with a link to the country's own
+// treemap. countrydetail in the hash, set without a reload; choosing the country again clears it.
+function selectMatrixCountry(country) {
+  if (matrixCountryDetailCode() === country) goHashQuiet({}, ['countrydetail']);
+  else goHashQuiet({ countrydetail: country });
+  showMatrixCountryDetail();
+  refreshMatrixIndustryTab();
+  showMatrixHighlight();
+}
+// A country line in a treemap tile: in the outlined industry it lists or closes the country's industries.
+// In another industry it outlines that industry too (highlight in the hash) and shows its countries below the treemap.
+function selectMatrixIndustryCountry(industry, country) {
+  if (!industry || matrixHighlightCode() === String(industry)) return selectMatrixCountry(country);
+  goHashQuiet({ highlight: industry, countrydetail: country });
+  matrixIndustryRegionsClosed = false;
+  showMatrixHighlight();
+  showMatrixCountryDetail();
+  showMatrixIndustryRegions(false);
+  scrollToMatrixTile(industry);
+}
+// Scroll down until the industry's treemap tile reaches the top of the window, below the fixed search bar.
+// A tile whose top is already above that stays put.
+function scrollToMatrixTile(industry) {
+  const el = document.getElementById('matrixTreemap');
+  const drawn = matrixTreemapDrawn && matrixTreemapDrawn[String(industry)];
+  if (!el || !drawn) return;
+  const bar = document.getElementById('filterFieldsHolder');
+  const barBottom = bar && getComputedStyle(bar).position === 'fixed' ? Math.max(bar.getBoundingClientRect().bottom, 0) : 0;
+  const rect = el.getBoundingClientRect();
+  const distance = rect.top + drawn.y * rect.height - barBottom - 8;
+  if (distance > 0) window.scrollBy({ top: distance, behavior: 'smooth' });
+}
+// The World view's details below the treemap: the chosen country's industries and the chosen industry's countries
+function showMatrixDetails() {
+  showMatrixCountryDetail();
+  showMatrixIndustryRegions(false);
+}
+
+// The industry outlined in the World view (highlight in the hash): each country's part of it, in a table below
+// the World's table. scroll brings the table into view, after a click on the industry's name.
+// While it shows, the World's table is hidden. The By Industry and By Country tabs at the right, above the
+// table, switch between the two.
+let matrixIndustryTable = null;
+let matrixIndustryRegionsClosed = false;
+function showMatrixIndustryTab(byCountry) {
+  matrixIndustryRegionsClosed = !byCountry;
+  showMatrixIndustryRegions(byCountry);
+}
+function showMatrixIndustryRegions(scroll) {
+  const box = document.getElementById('matrixIndustryRegions');
+  const section = document.getElementById('matrixSection');
+  if (!box || !section) return;
+  const code = matrixHighlightCode();
+  const data = regionView && regionView.region.kind === 'world' && regionView.data;
+  const world = code && data && data.byRegion ? data.rows.find(row => String(row.code) === code) : null;
+  const open = !!world && !matrixIndustryRegionsClosed;
+  const wasOpen = section.classList.contains('matrix-industry-detail');
+  section.classList.toggle('matrix-industry-detail', open);
+  box.hidden = !open;
+  markMatrixIndustryTab(world, open);
+  if (!open) {
+    if (matrixIndustryTable) { try { matrixIndustryTable.destroy(); } catch (e) {} matrixIndustryTable = null; }
+    if (wasOpen && matrixTable) try { matrixTable.redraw(true); } catch (e) {} // Columns sized while hidden
+    return;
+  }
+  const shownImpact = matrixImpactShown();
+  const impactView = matrixRank === 'impact' && shownImpact;
+  const factor = impactView ? supportingIndustriesFactor(shownImpact.factorKey, 'un') : null;
+  const value = row => factor ? Object.keys(factor.factors).reduce((t, id) => t + (row.factors[id] || 0) * factor.factors[id], 0) : row.output;
+  const total = value(world);
+  const rows = data.byRegion.filter(row => String(row.code) === code).map(row => {
+    const amount = value(row);
+    return { region: exiobaseRegionName(row.location), location: row.location, amount, share: total ? amount / total : null };
+  }).filter(row => row.amount);
+  // Each country's bar, as long and colored as its share of the largest country's amount, like the World table's bars
+  const largest = Math.max(...rows.map(row => Math.abs(row.amount)), 0) || 1;
+  const treemapEl = document.getElementById('matrixTreemap');
+  const stops = treemapEl && typeof echarts !== 'undefined' ? treemapHeatmapStops(treemapEl) : null;
+  const bar = amount => {
+    const ratio = Math.min(Math.abs(amount) / largest, 1);
+    return stops ? `<div class="matrix-bar" style="width:${(ratio * 100).toFixed(2)}%;background-color:${echarts.color.lerp(ratio, stops)}"></div>` : '';
+  };
+
+  const escape = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+  const columns = [
+    { title: 'Country', field: 'region', widthGrow: 3, minWidth: 200, cssClass: 'matrix-sector-cell',
+      formatter: cell => `<div class="matrix-sector-name" title="List ${escape(cell.getValue())}'s industries">${escape(cell.getValue())}</div>${bar(cell.getRow().getData().amount)}`,
+      cellClick: (e, cell) => selectMatrixCountry(cell.getRow().getData().location) },
+    { title: 'Code', field: 'location', width: 80 },
+    { title: impactView ? shownImpact.code : matrixAmountLabel(), field: 'amount', sorter: 'number', width: 150,
+      titleFormatter: () => impactView ? `<span title="${escape(shownImpact.name)} (${escape(shownImpact.unit)})">${escape(shownImpact.code)}</span>` : matrixAmountLabel(),
+      formatter: cell => impactView ? treemapQuantity(cell.getValue(), shownImpact.unit) : treemapDollars(cell.getValue()) },
+    { title: 'Share', field: 'share', sorter: 'number', width: 110,
+      formatter: cell => cell.getValue() == null ? '' : `${(cell.getValue() * 100).toFixed(cell.getValue() < 0.1 ? 1 : 0)}%` }
+  ];
+  if (matrixIndustryTable) { try { matrixIndustryTable.destroy(); } catch (e) {} }
+  matrixIndustryTable = new Tabulator('#matrixIndustryRegionsTable', {
+    data: rows,
+    layout: 'fitColumns',
+    placeholder: `No countries with ${impactView ? 'this impact' : 'sales'} in this industry.`,
+    columns,
+    initialSort: [{ column: 'amount', dir: 'desc' }],
+    // The country whose industries are listed above (countrydetail in the hash)
+    rowFormatter: row => row.getElement().classList.toggle('matrix-highlight', row.getData().location === matrixCountryDetailCode())
+  });
+  if (scroll) matrixIndustryTable.on('tableBuilt', () => box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+}
+// The tab row above the table: the title at the left, then By Industry and By Country at the right.
+// While a country's industries show, the World's table is hidden, so only By Country remains.
+function markMatrixIndustryTab(world, open) {
+  const tab = document.getElementById('matrixIndustryTab');
+  if (!tab) return;
+  tab.hidden = !world;
+  if (!world) return;
+  const countryShown = !!matrixCountryDetailCode();
+  tab.querySelector('.tab-title').textContent = open || countryShown ? world.name : `Top ${shownMatrixList().length} ${regionHeading(regionView.region)}`;
+  tab.querySelectorAll('button').forEach(button => {
+    const byCountry = button.dataset.tab === 'country';
+    button.hidden = !byCountry && countryShown;
+    button.setAttribute('aria-selected', String(byCountry === open));
+    button.title = byCountry ? `The countries in ${world.name}` : 'The World\'s industries';
+  });
+}
+function refreshMatrixIndustryTab() {
+  const code = matrixHighlightCode();
+  const data = regionView && regionView.region.kind === 'world' && regionView.data;
+  const world = code && data && data.byRegion ? data.rows.find(row => String(row.code) === code) : null;
+  markMatrixIndustryTab(world, !!world && !matrixIndustryRegionsClosed);
+}
+function matrixCountryDetailCode() {
+  if (!regionView || regionView.region.kind !== 'world' || !regionView.data || !regionView.data.byRegion) return null;
+  const code = String(getHash().countrydetail || '').toUpperCase();
+  return EXIOBASE_PROCESSED_REGIONS.includes(code) ? code : null;
+}
+let matrixCountryTable = null;
+// The country's top 10 industries by % of World, or all of them after "Show all"
+const MATRIX_COUNTRY_TOP = 10;
+let matrixCountryShowAll = false;
+let matrixCountryShownCode = null;
+function showMatrixCountryDetail() {
+  const box = document.getElementById('matrixCountryDetail');
+  const section = document.getElementById('matrixSection');
+  if (!box || !section) return;
+  const country = matrixCountryDetailCode();
+  const wasShown = section.classList.contains('matrix-country-detail');
+  section.classList.toggle('matrix-country-detail', !!country);
+  box.hidden = !country;
+  if (!country) {
+    if (matrixCountryTable) { try { matrixCountryTable.destroy(); } catch (e) {} matrixCountryTable = null; }
+    if (wasShown && matrixTable) try { matrixTable.redraw(true); } catch (e) {} // Columns sized while hidden
+    return;
+  }
+  const data = regionView.data;
+  const name = exiobaseRegionName(country);
+  const shownImpact = matrixImpactShown();
+  const impactView = matrixRank === 'impact' && shownImpact;
+  const factor = impactView ? supportingIndustriesFactor(shownImpact.factorKey, 'un') : null;
+  const value = row => factor ? Object.keys(factor.factors).reduce((t, id) => t + (row.factors[id] || 0) * factor.factors[id], 0) : row.output;
+  const worldValue = new Map(data.rows.map(row => [row.code, value(row)]));
+  const rows = data.byRegion.filter(row => row.location === country).map(row => {
+    const amount = value(row), world = worldValue.get(row.code);
+    return { sector: row.name, sectorCode: row.code, amount, share: world ? amount / world : null };
+  }).filter(row => row.amount).sort((a, b) => (b.share == null ? -Infinity : b.share) - (a.share == null ? -Infinity : a.share));
+  if (matrixCountryShownCode !== country) { matrixCountryShownCode = country; matrixCountryShowAll = false; }
+  // The outlined industry stays in the top 10, as an extra row when it ranks lower
+  const shownRows = () => {
+    if (matrixCountryShowAll) return rows;
+    const top = rows.slice(0, MATRIX_COUNTRY_TOP);
+    const highlight = matrixHighlightCode();
+    const outlined = highlight && !top.some(row => String(row.sectorCode) === highlight) && rows.find(row => String(row.sectorCode) === highlight);
+    return outlined ? top.concat(outlined) : top;
+  };
+
+  const head = document.getElementById('matrixCountryHead');
+  const escape = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  head.innerHTML = `<span><b>${escape(name)}</b> share of world's industries</span>`
+    + `<button type="button" class="btn-sm country-treemap" title="Open ${escape(name)}'s treemap and industries">${escape(name)} Details</button>`
+    + `<button type="button" class="btn-sm country-close" title="Show the World's industries in the table again">All regions</button>`
+    + (rows.length > MATRIX_COUNTRY_TOP ? `<a href="#" class="country-show-all"></a>` : '');
+  head.querySelector('.country-treemap').addEventListener('click', () => { goHash({ country: country }, ['countrydetail']); });
+  head.querySelector('.country-close').addEventListener('click', () => selectMatrixCountry(country));
+  const showAllLink = head.querySelector('.country-show-all');
+  const markShowAll = () => { if (showAllLink) showAllLink.textContent = matrixCountryShowAll ? `Show top ${MATRIX_COUNTRY_TOP}` : `Show all ${rows.length}`; };
+  markShowAll();
+  if (showAllLink) showAllLink.addEventListener('click', e => {
+    e.preventDefault();
+    matrixCountryShowAll = !matrixCountryShowAll;
+    markShowAll();
+    if (matrixCountryTable) matrixCountryTable.replaceData(shownRows());
+  });
+
+  const columns = [
+    { title: 'Industry', field: 'sector', widthGrow: 5, minWidth: 300, cssClass: 'matrix-sector-cell',
+      cellClick: (e, cell) => showMatrixIndustry(cell.getRow().getData().sectorCode) },
+    { title: 'Code', field: 'sectorCode', width: 80 },
+    { title: impactView ? shownImpact.code : matrixAmountLabel(), field: 'amount', sorter: 'number', width: 150,
+      titleFormatter: () => impactView ? `<span title="${escape(shownImpact.name)} (${escape(shownImpact.unit)})">${escape(shownImpact.code)}</span>` : matrixAmountLabel(),
+      formatter: cell => impactView ? treemapQuantity(cell.getValue(), shownImpact.unit) : treemapDollars(cell.getValue()) },
+    { title: '% of World', field: 'share', sorter: 'number', width: 130, headerTooltip: `${name}'s share of the World's sales in each industry`,
+      formatter: cell => cell.getValue() == null ? '' : `${(cell.getValue() * 100).toFixed(cell.getValue() < 0.1 ? 1 : 0)}%` }
+  ];
+  if (matrixCountryTable) { try { matrixCountryTable.destroy(); } catch (e) {} }
+  matrixCountryTable = new Tabulator('#matrixCountryTable', {
+    data: shownRows(),
+    layout: 'fitColumns',
+    placeholder: `No industries with ${impactView ? 'this impact' : 'sales'} in ${name}.`,
+    columns,
+    initialSort: [{ column: 'share', dir: 'desc' }],
+    rowFormatter: markMatrixHighlightRow
+  });
 }
 
 // Columns for the matrix table. Region columns show dollars spent, or the indicator's impact in the Impact view.
@@ -1365,9 +1598,10 @@ function matrixTableColumns() {
       widthGrow: 5,
       minWidth: 360,
       cssClass: "matrix-sector-cell",
+      // The name, with a bar under it matching its treemap tile (matrixBarHTML)
       formatter: cell => {
         const name = String(cell.getValue() || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-        return `<span title="Show the ${name} profile">${name}</span>`;
+        return `<div class="matrix-sector-name" title="Show the ${name} profile">${name}</div>${matrixBarHTML(cell.getRow().getData())}`;
       },
       cellClick: (e, cell) => showMatrixIndustry(cell.getRow().getData().sectorCode)
     },
@@ -1383,7 +1617,18 @@ function matrixTableColumns() {
         const value = r => Math.abs((impactView ? r.impact : r.spent) || 0);
         const total = (cell.getValue() || []).reduce((t, r) => t + value(r), 0);
         return total ? (cell.getValue() || []).slice().sort((a, b) => value(b) - value(a)).slice(0, 3)
-          .map(r => `<span title="${exiobaseRegionName(r.label)}">${r.label} ${pct(value(r) / total)}</span>`).join(', ') : '';
+          .map(r => {
+            const location = (matrixRegions.find(x => x.key === r.key) || {}).location;
+            return location && regionView && regionView.region.kind === 'world'
+              ? `<a href="#" class="matrix-country-link" data-country="${location}" title="List ${exiobaseRegionName(r.label)}'s industries">${r.label} ${pct(value(r) / total)}</a>`
+              : `<span title="${exiobaseRegionName(r.label)}">${r.label} ${pct(value(r) / total)}</span>`;
+          }).join(', ') : '';
+      },
+      cellClick: (e, cell) => {
+        const link = e.target.closest && e.target.closest('.matrix-country-link');
+        if (!link) return;
+        e.preventDefault();
+        selectMatrixCountry(link.dataset.country);
       }
     }] : []),
     ...(matrixRegions.length > 1 && matrixRegions.length <= 4 ? matrixRegions.map(region => impactView ? {
@@ -1548,6 +1793,30 @@ function currentMatrixList() {
   return (matrixLists && matrixLists[key]) || [];
 }
 
+// The treemap and table show the top 10 of the list, or all of it (the top 25) after "More" is clicked
+const MATRIX_TOP = 10;
+function shownMatrixList() {
+  const list = currentMatrixList();
+  return matrixShowAll ? list : list.slice(0, MATRIX_TOP);
+}
+
+// The "More" button under the table, shown when
+// the list is longer than the top 10. Once clicked it reads "Top 10" to go back.
+function markMatrixMore() {
+  const btn = document.getElementById('matrixMore');
+  if (!btn) return;
+  const count = currentMatrixList().length;
+  btn.style.display = count > MATRIX_TOP ? '' : 'none';
+  btn.textContent = matrixShowAll ? `Top ${MATRIX_TOP}` : 'More';
+  btn.title = matrixShowAll ? `Show the top ${MATRIX_TOP}` : `Show the top ${count}`;
+  btn.setAttribute('aria-expanded', matrixShowAll ? 'true' : 'false');
+}
+
+function toggleMatrixMore() {
+  matrixShowAll = !matrixShowAll;
+  showMatrixList(matrixShowsTotals());
+}
+
 // Total Spent and Impact show totals for the industry's whole output; Per $1 shows per-dollar amounts
 function matrixShowsTotals() {
   return matrixRank !== 'coefficient';
@@ -1603,8 +1872,8 @@ function markMatrixToggles() {
     if (!spentBtn.dataset.title) spentBtn.dataset.title = spentBtn.title;
     spentBtn.textContent = matrixAmountLabel();
     spentBtn.title = !regionView ? spentBtn.dataset.title : regionView.source === 'un'
-      ? 'Rank the top 25 industries and size rectangles by their sales to industries in the same place'
-      : 'Rank the top 25 industries and size rectangles by their total output';
+      ? 'Rank the top industries and size rectangles by their sales to industries in the same place'
+      : 'Rank the top industries and size rectangles by their total output';
   }
   markMatrixSource();
 }
@@ -1616,13 +1885,15 @@ async function showMatrixList(totalsBefore) {
     try { await loadMatrixImpactLists(); } catch (e) { console.warn('Impact lists not available', e); }
   }
   markMatrixToggles();
-  const list = currentMatrixList();
+  const list = shownMatrixList();
+  markMatrixMore();
   if (matrixTable) {
     matrixTable.setColumns(matrixTableColumns());
     matrixTable.setData(list).then(() => matrixTable.setSort(matrixRank, 'desc'));
   }
   renderMatrixTreemap(list);
   showMatrixBarrier();
+  showMatrixDetails();
   if (totalsBefore !== matrixShowsTotals()) afterTreemapAnimation(updateTables);
   else markImpactRow();
 }
@@ -1704,6 +1975,42 @@ function treemapHeatmapStops(el) {
 
 // Legend beside #matrixInfo for the three tones within a tile: its regional sections, largest first, with
 // the second and later darkened by overlayAlpha (see drawTile). No legend for tiles with a single region.
+// Overlay opacity for a tile's second and third regional sections (dark tiles need more to show the step)
+function matrixOverlayAlpha() {
+  return document.body.classList.contains('dark') ? [0.3, 0.5] : [0.15, 0.3];
+}
+
+// A region's share of its sector: by impact in the Impact view, by dollars when known, otherwise by coefficient
+function matrixRegionShare(d, r, impactView) {
+  if (impactView) {
+    const total = d.regions.reduce((t, x) => t + Math.abs(x.impact || 0), 0);
+    return total ? Math.abs(r.impact || 0) / total : 0;
+  }
+  if (d.spent && r.spent != null) return Math.abs(r.spent / d.spent);
+  const total = d.regions.reduce((t, x) => t + Math.abs(x.coefficient), 0);
+  return total ? Math.abs(r.coefficient) / total : 0;
+}
+
+// The bar under a sector's name in the matrix table: its length is the row's share of the top row's amount,
+// the value that sizes its treemap tile, in the tile's color. Regional sections as in the tile, except for
+// the World's many regions, which show as one bar.
+function matrixBarHTML(d) {
+  const el = document.getElementById('matrixTreemap');
+  if (!el || typeof echarts === 'undefined' || !d) return '';
+  const max = Math.max(...currentMatrixList().map(x => Math.abs(rankValue(x, matrixRank))), 0) || 1;
+  const ratio = Math.min(Math.abs(rankValue(d, matrixRank)) / max, 1);
+  const color = echarts.color.lerp(ratio, treemapHeatmapStops(el));
+  const world = !!(regionView && regionView.region.kind === 'world');
+  let sections = '';
+  if (!world && matrixRegions.length > 1 && matrixRegions.length <= 4 && (d.regions || []).length > 1) {
+    const impactView = !!(matrixRank === 'impact' && matrixImpactShown());
+    const alpha = matrixOverlayAlpha();
+    sections = d.regions.map(r => matrixRegionShare(d, r, impactView)).sort((a, b) => b - a)
+      .map((share, k) => `<i style="width:${(share * 100).toFixed(2)}%${k ? `;background:rgba(0,0,0,${alpha[Math.min(k - 1, alpha.length - 1)]})` : ''}"></i>`).join('');
+  }
+  return `<div class="matrix-bar" style="width:${(ratio * 100).toFixed(2)}%;background-color:${color}">${sections}</div>`;
+}
+
 function showMatrixToneLegend(color, overlayAlpha) {
   const el = document.getElementById('matrixToneLegend');
   if (!el) return;
@@ -1820,55 +2127,52 @@ function renderMatrixTreemap(matrixData) {
     const el = document.getElementById('matrixTreemap');
     const titleEl = document.getElementById('matrixTreemapTitle');
     const taglineEl = document.getElementById('matrixTreemapTagline');
+    // The tagline's text, before the tone legend floated to the right of its last line
+    const taglineTextEl = document.getElementById('matrixTreemapTaglineText') || taglineEl;
+    const topToggleEl = document.getElementById('matrixTopToggle');
     if (!el) return;
     matrixTreemapData = matrixData; // Re-rendered when dark mode or the theme changes
     if (!matrixData || matrixData.length === 0) {
       el.style.display = 'none';
       if (titleEl) titleEl.style.display = 'none';
       if (taglineEl) taglineEl.style.display = 'none';
+      if (topToggleEl) topToggleEl.style.display = 'none';
       showMatrixToneLegend(null);
       if (matrixTreemapChart) { try{ matrixTreemapChart.dispose(); }catch(e){} matrixTreemapChart=null; }
       return;
     }
 
     el.style.display = 'block';
-    // The treemap shows the top 10 or top 25 of the list, chosen at the start of the title
-    const listLength = matrixData.length;
-    matrixData = matrixData.slice(0, matrixTreemapTop);
-    // Top 10 / Top 25 and the industry name as the title above the treemap, followed by the tagline
+    // The top 10 or the whole list (shownMatrixList), chosen with the Top 10 / Top 25 toggle or the table's More button
+    const listLength = currentMatrixList().length;
+    // The Top 10 / Top 25 toggle under the treemap's lower right
+    if (topToggleEl) {
+      topToggleEl.innerHTML = '';
+      [10, 25].forEach(top => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = `Top ${top}`;
+        btn.title = `Show the top ${top} in the treemap and table`;
+        btn.classList.toggle('active', matrixShowAll === (top > MATRIX_TOP));
+        btn.disabled = top > MATRIX_TOP && listLength <= MATRIX_TOP; // Top 10 already shows the whole list
+        btn.addEventListener('click', () => {
+          if (matrixShowAll === (top > MATRIX_TOP)) return;
+          toggleMatrixMore(); // The table follows
+        });
+        topToggleEl.appendChild(btn);
+      });
+      topToggleEl.style.display = '';
+    }
+    // The industry name as the title above the treemap, e.g. "Top 10 International Industries", followed by the tagline
     try {
       const sectorName = (document.querySelector('#info h3') || {}).textContent || '';
       if (titleEl) {
-        titleEl.innerHTML = '';
-        const toggle = document.createElement('span');
-        toggle.className = 'matrix-toggle';
-        toggle.setAttribute('role', 'group');
-        toggle.setAttribute('aria-label', 'Industries in the treemap');
-        [10, 25].forEach(top => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.textContent = `Top ${top}`;
-          btn.title = `Show the top ${top} in the treemap`;
-          btn.classList.toggle('active', matrixTreemapTop === top);
-          btn.disabled = top > 10 && listLength <= 10; // Top 10 already shows the whole list
-          btn.addEventListener('click', () => {
-            if (matrixTreemapTop === top) return;
-            matrixTreemapTop = top;
-            renderMatrixTreemap(matrixTreemapData);
-          });
-          toggle.appendChild(btn);
-        });
-        titleEl.appendChild(toggle);
-        if (sectorName) {
-          const name = document.createElement('span');
-          name.textContent = sectorName;
-          titleEl.appendChild(name);
-        }
-        titleEl.style.display = 'block';
+        titleEl.textContent = sectorName ? `Top ${matrixData.length} ${sectorName}` : '';
+        titleEl.style.display = sectorName ? 'block' : 'none';
       }
       if (taglineEl && regionView) {
         taglineEl.style.display = 'block';
-        taglineEl.textContent = regionTagline(matrixData);
+        taglineTextEl.textContent = regionTagline(matrixData);
       } else if (taglineEl) {
         taglineEl.style.display = 'block';
         const hasSpent = matrixData.some(d => d.spent != null);
@@ -1892,7 +2196,7 @@ function renderMatrixTreemap(matrixData) {
             ? `Amounts are each supplier's own direct ${shownImpact.name.toLowerCase()} on what this industry buys from it (the trade tables' factors), not its whole supply chain.`
             : `Amounts are what each industry spends on this one × that industry's own direct ${shownImpact.name.toLowerCase()} per euro.`)
           : `Amounts are the state's share of the national flows in the Exiobase ${exiobaseYear()} trade tables, in US dollars at the ${exiobaseYear()} exchange rate.`;
-        taglineEl.textContent = `${who}, ranked by ${area}: rectangle area = ${impactView ? 'impact' : area}; color = normalized magnitude (low → high). ${unAmounts || (impactView ? impactAmounts : amounts)}${split}`;
+        taglineTextEl.textContent = `${who}, ranked by ${area}: rectangle area = ${impactView ? 'impact' : area}; color = normalized magnitude (low → high). ${unAmounts || (impactView ? impactAmounts : amounts)}${split}`;
       }
     } catch (e) { /* ignore tagline errors */ }
 
@@ -1917,20 +2221,10 @@ function renderMatrixTreemap(matrixData) {
     // Impact amounts without the unit, which the tagline and hover give, so small tiles keep their numbers
     const amountText = item => impactView ? (item.impact != null ? treemapQuantity(item.impact) : '')
       : (matrixRank === 'spent' && item.spent != null) ? treemapDollars(item.spent) : treemapAmount(item.coefficient);
-    // A region's share of its sector: by dollars when known, otherwise by coefficient
-    const regionShare = (d, r) => {
-      if (impactView) {
-        const total = d.regions.reduce((t, x) => t + Math.abs(x.impact || 0), 0);
-        return total ? Math.abs(r.impact || 0) / total : 0;
-      }
-      if (d.spent && r.spent != null) return Math.abs(r.spent / d.spent);
-      const total = d.regions.reduce((t, x) => t + Math.abs(x.coefficient), 0);
-      return total ? Math.abs(r.coefficient) / total : 0;
-    };
+    const regionShare = (d, r) => matrixRegionShare(d, r, impactView);
     const values = matrixData.map(d => Math.abs(rankValue(d, matrixRank)));
     const maxValue = Math.max(...values, 0) || 1;
-    // Overlay opacity for the second and third sections (dark tiles need more to show the step)
-    const overlayAlpha = dark ? [0.3, 0.5] : [0.15, 0.3];
+    const overlayAlpha = matrixOverlayAlpha();
     const worldLinks = !!(regionView && regionView.region.kind === 'world');
     showMatrixToneLegend(multiRegion ? echarts.color.lerp(0.6, stops) : null, overlayAlpha);
     const tiles = matrixData.map((d, i) => {
@@ -1951,6 +2245,7 @@ function renderMatrixTreemap(matrixData) {
         color: color,
         textColor: treemapLabelColor(color),
         shares: parts.map(p => p.share),
+        countries: regionLinks.map(link => link && link.country), // Each section's country, in the World view
         lines: [d.sector, ...regionLines],
         links: [d.sectorCode ? { industry: d.sectorCode } : null, ...regionLinks],
         tip: `<b>${d.sector}</b><br/>`
@@ -1959,7 +2254,7 @@ function renderMatrixTreemap(matrixData) {
           + `${d.spent != null ? `${matrixAmountLabel()}: ${shown(d.spent)}<br/>` : ''}`
           + (multiRegion ? parts.map(({ r }) => `${r.label}: ${r.spent != null ? (r.coefficient != null ? `${shown(r.spent)} (${treemapAmount(r.coefficient)})` : shown(r.spent)) : treemapAmount(r.coefficient)}`).join('<br/>') + '<br/>' : '')
           + (d.coefficient != null ? `Per dollar: ${treemapAmount(d.coefficient)}<br/>Coefficient: ${formatCell(d.coefficient || 0, 'easy')}` : `${matrixSource === 'un' ? 'Exiobase industry' : 'Sector'} ${d.sectorCode}`)
-          + (regionView && regionView.outside ? '' : `<br/><small>Click to show this ${regionView ? 'industry' : 'sector'}'s profile</small>`)
+          + (regionView && regionView.outside ? `<br/><small>Click the name to outline this industry${worldLinks ? ', or a country to list its industries' : ''}</small>` : `<br/><small>Click to show this ${regionView ? 'industry' : 'sector'}'s profile</small>`)
       };
     });
 
@@ -2013,6 +2308,14 @@ function renderMatrixTreemap(matrixData) {
         offset += size;
       });
       if (!tile) return { type: 'group', children: children };
+      const outlined = tile.sectorCode != null && String(tile.sectorCode) === matrixHighlightCode();
+      const outlineColor = dark ? '#fff' : '#111827';
+      // In the outlined industry, the line for the country whose industries are listed (countrydetail), drawn like a hovered link
+      const countryIndex = outlined ? tile.countries.indexOf(matrixCountryDetailCode()) : -1;
+      if (outlined && w > 4 && h > 4) {
+        children.push({ type: 'rect', silent: true, shape: { x: x0 + 1.5, y: y0 + 1.5, width: w - 3, height: h - 3 },
+          style: { fill: 'none', stroke: outlineColor, lineWidth: 3, opacity: opacity } });
+      }
       tile.links.forEach((link, k) => matrixTreemapLinks.boxes.delete(`${tile.key}|${k}`)); // Re-added for lines that fit
       // As many centered lines as fit: sector (larger title), then each region
       const lineHeight = 15, titleSize = 15, titleLineHeight = 19;
@@ -2028,7 +2331,7 @@ function renderMatrixTreemap(matrixData) {
           const text = echarts.format.truncateText(String(line), w - 16, font, '…');
           // Link lines: their bounds, for the click and hover handlers below, and the dark hover look
           const linkKey = link ? `${tile.key}|${k}` : null;
-          const hovered = linkKey && matrixTreemapLinks.hovered === linkKey;
+          const hovered = (linkKey && matrixTreemapLinks.hovered === linkKey) || (countryIndex >= 0 && k === countryIndex + 1);
           if (link) {
             const textWidth = treemapTextWidth(text, font) + 8;
             matrixTreemapLinks.boxes.set(linkKey, { x: x0 + w / 2 - textWidth / 2, y: top, w: textWidth, h: height, link: link });
@@ -2126,14 +2429,18 @@ function renderMatrixTreemap(matrixData) {
       matrixTreemapLinks.hovered = key;
       try { chart.setOption({ series: [{ data: items.map((item, i) => [i, -(++hoverRedraws)]) }] }); } catch (err) { console.error('treemap hover failed', err); }
     };
+    matrixTreemapLinks.redraw = () => {
+      if (chart.isDisposed()) return;
+      try { chart.setOption({ series: [{ data: items.map((item, i) => [i, -(++hoverRedraws)]) }] }); } catch (err) { console.error('treemap highlight failed', err); }
+    };
     const zr = chart.getZr();
     if (matrixTreemapLinks.handlers) Object.entries(matrixTreemapLinks.handlers).forEach(([type, fn]) => zr.off(type, fn));
     matrixTreemapLinks.handlers = {
       click: e => {
         const hit = linkAt(e.offsetX, e.offsetY);
         if (!hit) return;
-        if (hit.link.country) showMatrixCountry(hit.link.country, hit.link.industry);
-        else if (hit.link.industry) showMatrixIndustry(hit.link.industry);
+        if (hit.link.country) selectMatrixIndustryCountry(hit.link.industry, hit.link.country);
+        else if (hit.link.industry) showMatrixIndustry(hit.link.industry, true);
       },
       mousemove: e => {
         const hit = linkAt(e.offsetX, e.offsetY);
@@ -2333,8 +2640,9 @@ var mainTable, matrixTable;
 var matrixDirection = 'sellers';
 // Rank and size by 'spent' (total dollars), 'coefficient' (amount per $1) or 'impact' (one indicator)
 var matrixRank = 'spent';
-// How many of the top 25 the treemap shows: 10 or 25, chosen by the Top 10 / Top 25 toggle in its title
-var matrixTreemapTop = 25;
+// Show the whole list (top 25) in the treemap and table rather than the top 10. Set by the Top 10 / Top 25
+// toggle under the treemap's lower right and by the More button under the table.
+var matrixShowAll = false;
 var matrixLists = null;
 // Indicator for the Impact ranking, chosen by clicking a row in the impacts chart: {code, index, name, unit}
 var matrixImpact = null;
@@ -2564,6 +2872,7 @@ function treemapTextWidth(text, font) {
   const redraw = () => {
     const el = document.getElementById('matrixTreemap');
     if (matrixTreemapData && el && el.style.display !== 'none') renderMatrixTreemap(matrixTreemapData);
+    if (matrixTable) try { matrixTable.redraw(true); } catch (e) {} // The bars under the sector names
   };
   let lastKey = null;
   const observer = new MutationObserver(() => {

@@ -468,7 +468,7 @@
     const max = Math.max(...summaries.map(s => s.average)) || 1;
     const rows = summaries.map(s => `<tr data-place="${s.code}" title="Show ${escapeHtml(s.name)}">
       <td>${escapeHtml(s.name)}</td>
-      <td class="cs-num"><span class="cs-bar" style="width:${Math.round(60 * s.average / max)}px"></span>${csNumber(s.average)}</td>
+      <td class="cs-avg"><span class="cs-bar" style="width:${Math.round(60 * s.average / max)}px"></span>${csNumber(s.average)}</td>
       <td class="cs-num">${csNumber(s.median)}</td>
       <td>${escapeHtml(s.top)} <span class="cs-muted">${csNumber(s.topValue)}</span></td></tr>`).join('');
     return `<table class="cs-places"><thead><tr><th>${label}</th><th title="Unweighted mean of the sector factors">Average</th>
@@ -631,8 +631,9 @@
     places.style.display = places.innerHTML ? '' : 'none';
 
     // Sector table, with its title
-    document.getElementById('cornerstoneTableTitle').textContent =
-      `${name} Emission Factors by Sector (${rows.length} sectors, ${shownPrice === 'PUR' ? 'purchaser' : 'producer'} price)`;
+    document.getElementById('cornerstoneTableTitle').innerHTML =
+      `<span>${escapeHtml(name)} Emission Factors - ${shownPrice === 'PUR' ? 'Purchaser' : 'Producer'} price</span>`
+      + `<span class="cs-sector-count">${rows.length} sectors</span>`;
     const columns = tableColumns(place, !!margins, compare.filter(c => c.data));
     const options = {
       data: rows, columns, layout: 'fitDataStretch', height: '460px', index: 'code',

@@ -23,12 +23,50 @@ Scripts in this file don't run there, so the page's scripts go in js/footprint.j
   #supportingIndustries .section-header h4 { margin: 0; font-size: 16px; }
   #supportingIndustriesHeading { margin: 0; font-size: 18px; font-weight: 600; }
   #matrixTreemapTitle { font-size: 18px; font-weight: 600; margin-top: 16px; }
-  #matrixTreemapTitle .matrix-toggle { vertical-align: middle; margin: 0 10px 2px 0; }
-  #matrixTreemapTitle .matrix-toggle button { padding: 3px 10px; font-size: 13px; font-weight: normal; }
+  #matrixTopToggle button { padding: 3px 10px; font-size: 13px; }
   /* 4px more than Tabulator's 4px padding to the left of the first column (as in localsite/css/base-tabulator.css, which this page doesn't load) */
   .tabulator-row .tabulator-cell:first-child,
   .tabulator .tabulator-header .tabulator-col:first-child .tabulator-col-content { padding-left: 8px; }
   #matrixTable { margin-top: 16px; }
+  /* The bar under each sector's name, sized and colored like its treemap tile (matrixBarHTML in js/footprint.js) */
+  #matrixTable .matrix-sector-name, #matrixIndustryRegionsTable .matrix-sector-name { overflow: hidden; text-overflow: ellipsis; }
+  #matrixTable .matrix-bar, #matrixIndustryRegionsTable .matrix-bar { display: flex; height: 6px; min-width: 2px; margin-top: 3px; border-radius: 2px; overflow: hidden; }
+  #matrixTable .matrix-bar i { display: block; height: 100%; }
+  #matrixMoreRow { display: flex; justify-content: flex-end; }
+  #matrixMore { margin-top: 4px; padding: 4px 14px; font-size: 12px; font-weight: 700; border: 0; border-radius: 3px;
+    background: #e5e7eb; color: #1f2937; cursor: pointer; }
+  #matrixMore:hover { background: #d1d5db; }
+  .dark #matrixMore { background: #3f3f46; color: #f4f4f5; }
+  .dark #matrixMore:hover { background: #52525b; }
+  /* A country chosen in the World view: its industries replace the World's table and its More button */
+  #matrixSection.matrix-country-detail #matrixTable, #matrixSection.matrix-country-detail #matrixMoreRow { display: none !important; }
+  /* An industry's countries in the World view (By Country) also replace the World's table, until Close. The tab shows them again. */
+  #matrixSection.matrix-industry-detail #matrixTable, #matrixSection.matrix-industry-detail #matrixMoreRow { display: none !important; }
+  #matrixIndustryTab { display: flex; align-items: flex-end; gap: 4px; margin-top: 16px; border-bottom: 1px solid #ccc; }
+  #matrixIndustryTab .tab-title { flex: 1 1 auto; min-width: 0; margin-right: 12px; padding-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; }
+  #matrixIndustryTab[hidden] { display: none; }
+  #matrixIndustryTab button { margin-bottom: -1px; padding: 6px 14px; font-size: 13px; border: 1px solid #ccc; border-radius: 6px 6px 0 0; background: #f3f4f6; color: #555; cursor: pointer; }
+  #matrixIndustryTab button:hover { color: #111; }
+  #matrixIndustryTab button[aria-selected="true"] { background: #fff; color: #111; border-bottom-color: #fff; font-weight: 600; cursor: default; }
+  .dark #matrixIndustryTab { border-bottom-color: var(--border-subtle); }
+  .dark #matrixIndustryTab button { border-color: var(--border-subtle); background: transparent; color: var(--text-muted, #aaa); }
+  .dark #matrixIndustryTab button[aria-selected="true"] { background: var(--bg-card); color: var(--text-main); border-bottom-color: var(--bg-card); }
+  #matrixIndustryTab:not([hidden]) + #matrixTable, #matrixIndustryTab:not([hidden]) ~ #matrixIndustryRegions { margin-top: 0; }
+  #matrixCountryDetail, #matrixIndustryRegions { margin-top: 16px; }
+  #matrixCountryHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 8px; font-size: 15px; }
+  #matrixCountryHead .btn-sm { padding: 3px 10px; font-size: 12px; border: 1px solid #ccc; border-radius: 12px; background: none; color: inherit; cursor: pointer; }
+  .dark #matrixCountryHead .btn-sm { border-color: var(--border-subtle); }
+  #matrixCountryHead .country-show-all { margin-left: auto; font-size: 13px; white-space: nowrap; }
+  #matrixCountryTable .tabulator-col-title-holder { display: flex; align-items: center; }
+  #matrixCountryTable .tabulator-col-title-holder .tabulator-col-title { min-width: 0; }
+  #matrixIndustryRegionsTable .tabulator-cell.matrix-sector-cell { cursor: pointer; }
+  #matrixIndustryRegionsTable .tabulator-cell.matrix-sector-cell:hover { background: rgba(3,102,214,0.1); }
+  .dark #matrixIndustryRegionsTable .tabulator-cell.matrix-sector-cell:hover { background: #222; }
+  /* The outlined industry (highlight in the hash) in #matrixTable and #matrixCountryTable, and the listed country (countrydetail) in #matrixIndustryRegionsTable. The cells are opaque, so they carry the color. */
+  :is(#matrixTable, #matrixCountryTable, #matrixIndustryRegionsTable) .tabulator-row.matrix-highlight .tabulator-cell { background: #e3eefb; }
+  :is(#matrixTable, #matrixCountryTable, #matrixIndustryRegionsTable) .tabulator-row.matrix-highlight .tabulator-cell:first-child { box-shadow: inset 4px 0 0 #0366d6; }
+  .dark :is(#matrixTable, #matrixCountryTable, #matrixIndustryRegionsTable) .tabulator-row.matrix-highlight .tabulator-cell { background: #23384f; }
+  .dark :is(#matrixTable, #matrixCountryTable, #matrixIndustryRegionsTable) .tabulator-row.matrix-highlight .tabulator-cell:first-child { box-shadow: inset 4px 0 0 #3a8fd9; }
   #matrixTable .tabulator-cell.matrix-sector-cell { cursor: pointer; }
   #matrixTable .tabulator-cell.matrix-sector-cell:hover { background: rgba(3,102,214,0.1); }
   .dark #matrixTable .tabulator-cell.matrix-sector-cell:hover { background: #222; }
@@ -49,11 +87,14 @@ Scripts in this file don't run there, so the page's scripts go in js/footprint.j
   #matrixTreemap { width: 100%; height: 468px; background: #fff; border-radius: 8px; overflow: hidden; margin-top: 8px; }
   .dark #matrixTreemap { background: var(--bg-card); }
   #matrixTreemapTagline { font-size: 13px; color: #444; margin-top: 4px; }
+  #matrixTreemapTagline::after { content: ''; display: block; clear: both; } /* Holds the floated legend */
   .dark #matrixTreemapTagline { color: var(--text-muted); }
   #matrixInfoRow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 8px 0 0; }
   #matrixInfo { flex: 1 1 300px; margin: 0; }
   #matrixInfoRight { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-left: auto; font-size: 13px; }
-  #matrixToneLegend { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+  /* Floated after the tagline's text, so it sits at the right of the last line when it fits there, or
+     right-aligned on a line of its own when it doesn't. Kept on one line. */
+  #matrixToneLegend { float: right; display: flex; flex-wrap: nowrap; gap: 12px; align-items: center; margin-left: 16px; white-space: nowrap; }
   #matrixToneLegend .tone { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
   #matrixToneLegend .tone i { display: inline-block; width: 0.75em; height: 0.75em; border-radius: 2px; } /* About the text's height */
   #footprintPageLink, #matrixDatasetsLink { white-space: nowrap; }
@@ -163,14 +204,16 @@ Scripts in this file don't run there, so the page's scripts go in js/footprint.j
   #cornerstoneTable .tabulator-row.cs-selected { box-shadow: inset 4px 0 0 #0366d6; background: rgba(3, 102, 214, 0.08); }
   .dark #cornerstoneTable .tabulator-row.cs-selected { box-shadow: inset 4px 0 0 var(--accent, #3a8fd9); background: rgba(58, 143, 217, 0.18); }
   /* World regions, or a region's countries: click a row to show that place */
-  #cornerstonePlaces { max-height: 300px; overflow-y: auto; margin-bottom: 28px; max-width: 900px; }
+  #cornerstonePlaces { max-height: 300px; overflow-y: auto; margin-bottom: 28px; width: 100%; }
   /* Title of the sector table, sized as #commodityUNTitle */
-  #cornerstoneTableTitle { font-size: 22px; margin: 0 0 10px; }
+  #cornerstoneTableTitle { font-size: 22px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  #cornerstoneTableTitle .cs-sector-count { font-size: 15px; font-weight: normal; white-space: nowrap; margin-left: auto; }
   #cornerstoneTableTitle:empty { display: none; }
   .cs-places { border-collapse: collapse; width: 100%; font-size: 13px; }
   .cs-places th, .cs-places td { padding: 4px 10px; border-bottom: 1px solid #e5e7eb; text-align: left; }
   .cs-places th { position: sticky; top: 0; background: #f8fafc; font-weight: 600; }
   .cs-places .cs-num { text-align: right; white-space: nowrap; }
+  .cs-places .cs-avg { white-space: nowrap; }
   .cs-places tbody tr { cursor: pointer; }
   .cs-places tbody tr:hover { background: rgba(3, 102, 214, 0.08); }
   .dark .cs-places th { background: var(--bg-card); }
@@ -306,30 +349,49 @@ Scripts in this file don't run there, so the page's scripts go in js/footprint.j
     </div>
     </div>
     <div id="matrixRank" class="matrix-toggle" role="group" aria-label="Rank and size by">
-      <button type="button" data-rank="spent" title="Rank the top 25 and size rectangles by total dollars spent">Total Spent</button>
-      <button type="button" data-rank="coefficient" title="Rank the top 25 and size rectangles by the amount per $1 of output">Per $1</button>
-      <button type="button" data-rank="impact" title="Rank the top 25 and size rectangles by one indicator's impact. Click a row in the impacts chart above to choose the indicator.">Impact</button>
+      <button type="button" data-rank="spent" title="Rank and size rectangles by total dollars spent">Total Spent</button>
+      <button type="button" data-rank="coefficient" title="Rank and size rectangles by the amount per $1 of output">Per $1</button>
+      <button type="button" data-rank="impact" title="Rank and size rectangles by one indicator's impact. Click a row in the impacts chart above to choose the indicator.">Impact</button>
     </div>
   </div>
   <!-- Why UN can't show this sector, when UN is chosen -->
   <div id="matrixBarrier" style="display:none"></div>
   <div id="matrixTreemapTitle" style="display:none"></div>
-  <div id="matrixTreemapTagline" style="display:none">Rectangles sized by total spent; color indicates normalized magnitude (low → high).</div>
+  <div id="matrixTreemapTagline" style="display:none"><span id="matrixTreemapTaglineText">Rectangles sized by total spent; color indicates normalized magnitude (low → high).</span><!--
+    The three tile tones, filled by renderMatrixTreemap when tiles have regional sections
+    --><span id="matrixToneLegend" style="display:none"></span></div>
   <div id="matrixTreemap" style="display:none"></div>
   <div id="matrixInfoRow">
     <p id="matrixInfo">Loading matrix data...</p>
     <div id="matrixInfoRight">
-      <!-- The three tile tones, filled by renderMatrixTreemap when tiles have regional sections -->
-      <span id="matrixToneLegend" style="display:none"></span>
       <!-- To the Profile Footprint page with the current hash (updateFootprintPageLink), hidden on that page -->
       <a id="footprintPageLink" href="" style="display:none">Profile Footprint</a>
+      <!-- Top 10 / Top 25 in the treemap and table, under the treemap's lower right (renderMatrixTreemap in js/footprint.js) -->
+      <span id="matrixTopToggle" class="matrix-toggle" role="group" aria-label="Industries in the treemap and table" style="display:none"></span>
     </div>
   </div>
   <!-- The model's matrices and datasets (sector_profile_info.md), revealed by the Matrix Datasets link at the end of #matrixInfo (withDatasetsLink in js/footprint.js) -->
   <div id="matrixDatasets" hidden>
     <div id="infoDiv"></div>
   </div>
+  <!-- A country's industries in the World view, in place of the World's table (showMatrixCountryDetail in js/footprint.js) -->
+  <div id="matrixCountryDetail" hidden>
+    <div id="matrixCountryHead"></div>
+    <div id="matrixCountryTable"></div>
+  </div>
+  <!-- The World's industries or the outlined industry's countries in the table below (showMatrixIndustryTab in js/footprint.js) -->
+  <div id="matrixIndustryTab" role="tablist" hidden>
+    <span class="tab-title"></span>
+    <button type="button" role="tab" data-tab="industry" onclick="showMatrixIndustryTab(false)">By Industry</button>
+    <button type="button" role="tab" data-tab="country" onclick="showMatrixIndustryTab(true)">By Country</button>
+  </div>
   <div id="matrixTable"></div>
+  <!-- Top 10 or the whole list (top 25) in the table and treemap (toggleMatrixMore in js/footprint.js) -->
+  <div id="matrixMoreRow"><button type="button" id="matrixMore" style="display:none" onclick="toggleMatrixMore()">More</button></div>
+  <!-- The outlined industry's countries in the World view (showMatrixIndustryRegions in js/footprint.js) -->
+  <div id="matrixIndustryRegions" hidden>
+    <div id="matrixIndustryRegionsTable"></div>
+  </div>
 </div>
 
 <div id="dataSourcesSection" style="display: none;">
