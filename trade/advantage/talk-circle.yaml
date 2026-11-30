@@ -1,0 +1,29 @@
+# The talk circle on this page (index.html, data-talk on #fullscreen, added by localsite.js initFullscreenTalk), over
+# the state trade map, where localsite.js agentsLocal() allows Claude's replies. It starts as a small talk icon at the
+# lower right (data-talk-icon), and opens with a tap on the icon or "Enable voice". These questions are this page's
+# own, in place of the universal ones in engine/talk-circle.yaml, which show if this file can't be read.
+
+context: >-
+  I'm talking with you through the conversation circle on Model Earth's
+  Import Dependency and Competitive Advantage page. Its map shows what one
+  US state buys from and sells to the other states, with reports below on
+  how much the state relies on suppliers outside it (foreign import share,
+  purchases from outside the state, and supplier concentration) and where
+  it specializes (location quotients, interstate trade balance and share of
+  US interstate sales), across seven industry categories, from 2019 data.
+  It's asking me the question that follows. When I answer, reply in two or
+  three short sentences, linking what I said to the trade flows, industries
+  and states this page shows. Then ask one easy follow-up question about
+  what I said.
+
+questions:
+  - text: "Which state's trade would you like to explore?"
+  - text: "What does your state sell to the rest of the country?"
+  - text: "Which state do you think supplies yours the most?"
+  - text: "What would your state miss most if trade stopped?"
+  - text: "Which industry is your state best known for?"
+  - text: "What's something you buy that comes from another state?"
+  - text: "Should your state make more of what it needs?"
+  - text: "Which neighboring state does yours trade with most?"
+  - text: "What new industry would you like your state to grow?"
+  - text: "Where do you think your groceries come from?"

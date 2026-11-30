@@ -552,8 +552,11 @@
 <body>
 
 <!-- #fullscreen (localsite/css/base.css): localsite's showGlobalMap() puts the Earth map (#mainEarthDisplay) here
-     over the trade map, with this play/pause button at its lower right. -->
-<div id="fullscreen" class="dep-map-wrap">
+     over the trade map, with this play/pause button at its lower right. data-talk adds the talk circle
+     (engine/js/talk-circle.js, localsite.js initFullscreenTalk) with this page's questions (talk-circle.yaml), starting as a
+     small talk icon before the voice widget's settings gear (data-talk-icon) so the map stays clear. A tap on the icon or
+     "Enable voice" opens it. -->
+<div id="fullscreen" class="dep-map-wrap" data-talk="talk-circle.yaml" data-talk-icon="lower-right">
 <!-- While the voice widget's (engine/js/voice-chat.js) words float over the map, the trade map fades only 30% (data-words-dim),
      staying in view and clickable, and the tooltip stays as it is. -->
 <div id="earthPlayPauseButton" class="earthPlay playPauseButton" role="button" tabindex="0" title="Play" aria-label="Play"><i class="material-icons play-pause-icon" aria-hidden="true">play_arrow</i></div>
