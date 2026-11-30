@@ -127,7 +127,7 @@
             position: absolute;
             top: 10px;
             left: 322px;
-            right: 12px;
+            right: 56px; /* Room for the map controls' stack (localsite .mapControlStack), 36px squares 12px in */
             z-index: 1000;
             display: flex;
             flex-direction: column;
@@ -1091,6 +1091,9 @@ const map = L.map("map", {
     worldCopyJump: false,
     maxBoundsViscosity: 1.0
 }).setView(INITIAL_MAP_CENTER, DEFAULT_MAP_ZOOM);
+// Zoom buttons and a close-X for the map view in its upper right, right of the trade toolbar (.industry-bar-stack),
+// in place of Leaflet's (initMapControls() in localsite.js). The close-X closes the map's wrapper.
+if (typeof window.initMapControls === "function") window.initMapControls(map);
 
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,

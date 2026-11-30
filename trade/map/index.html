@@ -141,6 +141,14 @@
             background: #e0e7ff;
             border-color: #6366f1;
         }
+        /* localsite's stack of map controls (.mapControlStack: zoom in and out, the close-X) goes below the gear, centered under it */
+        #map-wrapper .mapControlStack {
+            top: 58px;
+            right: 14px;
+        }
+        #map-wrapper .mapControlStack.squareclass {
+            right: 12px; /* 36px squares (.squareclass) */
+        }
         .page-config {
             display: none;
             position: absolute;
@@ -195,7 +203,7 @@
             position: absolute;
             top: 10px;
             left: 312px;
-            right: 12px;
+            right: 56px; /* Room for the map controls' stack (localsite .mapControlStack), 36px squares 12px in */
             z-index: 1000;
             display: flex;
             flex-direction: column;
@@ -914,6 +922,9 @@ const map = L.map("map", {
     scrollWheelZoom: false,
     zoomSnap: 1,
 }).setView(INITIAL_MAP_CENTER, DEFAULT_MAP_ZOOM);
+// Zoom buttons and a close-X for the map view in its upper right, right of the trade toolbar (.industry-bar-stack),
+// in place of Leaflet's (initMapControls() in localsite.js). The close-X closes #map-wrapper.
+if (typeof window.initMapControls === "function") window.initMapControls(map);
 
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,

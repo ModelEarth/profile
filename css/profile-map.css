@@ -47,7 +47,8 @@
     line-height: 1 !important;
 }
 
-/* Legend at the map's upper right */
+/* Legend at the map's upper right, left of localsite's stack of map controls when the map has it (.mapControlStack:
+   12px in, 32px wide, or 36px as squares with .squareclass, and 8px apart) */
 .map-legend {
     position: absolute;
     top: 12px;
@@ -60,6 +61,8 @@
     color: var(--map-muted);
     cursor: default; /* Not Leaflet's grab hand: drags on the legend don't move the map (ProfileMap.keepOffMap) */
 }
+.profile-map:has(> .mapControlStack) .map-legend { right: 52px; }
+.profile-map:has(> .mapControlStack.squareclass) .map-legend { right: 56px; }
 .map-legend .legend-title { font-weight: 700; color: var(--map-text); margin-bottom: 6px; }
 .legend-ramp { height: 8px; border-radius: 999px; }
 .legend-scale { display: flex; justify-content: space-between; margin-top: 4px; font-variant-numeric: tabular-nums; }

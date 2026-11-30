@@ -1261,8 +1261,9 @@ function measureScale(defn, values) {
 
 // ---- Map ----
 
-// Zoom buttons at the lower left (ProfileMap in ../../js/profile-map.js). .map-overlay ends above them.
-const map = ProfileMap.createMap("map", { leaflet: { minZoom: 3 } }).setView(INITIAL_MAP_CENTER, DEFAULT_MAP_ZOOM);
+// Zoom buttons and a close-X for the map view in its upper right, right of the legend (mapControls: localsite's
+// initMapControls() through ProfileMap in ../../js/profile-map.js). The close-X closes #fullscreen.
+const map = ProfileMap.createMap("map", { leaflet: { minZoom: 3 }, mapControls: true }).setView(INITIAL_MAP_CENTER, DEFAULT_MAP_ZOOM);
 
 // Fill the map with the lower 48 states, clear of the trade buttons at the top
 function fitContiguousStates() {

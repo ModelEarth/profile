@@ -70,7 +70,10 @@
       <div class="legend-title"></div><div class="legend-body"></div></div>
     <div id="footprintMapTooltip" class="map-tooltip"></div>`;
 
-  const map = PM.createMap('footprintMapCanvas', { leaflet: { worldCopyJump: false, minZoom: 1.5 } }).fitBounds(WORLD_BOUNDS);
+  // Zoom buttons and a close-X for the map view in its upper right (mapControls: localsite's initMapControls()). The
+  // close-X closes #fullscreen where the map fills it (profile/footprint/), else the map.
+  const mapView = holder.closest('#fullscreen.footprint-map-wrap') || holder;
+  const map = PM.createMap('footprintMapCanvas', { leaflet: { worldCopyJump: false, minZoom: 1.5 }, mapControls: { view: mapView } }).fitBounds(WORLD_BOUNDS);
   const tiles = PM.basemap(map, { attributionPrefix: 'Data: Cornerstone EEIO 2026-rc | ' });
   const tooltip = PM.tooltip(document.getElementById('footprintMapTooltip'));
   PM.keepOffMap(document.getElementById('footprintMapPanel'));

@@ -87,6 +87,10 @@
 .footprint-stage-tabs .pagetabs-panel { font-size: 14px; line-height: 1.45; }
 .footprint-stage-tabs .pagetabs-panel > div { margin: 0; }
 
+/* The legend at the upper right ends left of localsite's stack of map controls (.mapControlStack: 12px in, 32px wide, or
+   36px as squares with .squareclass, and 8px apart) */
+#footprintMap:has(.mapControlStack) #footprintMapLegend { right: 52px; }
+#footprintMap:has(.mapControlStack.squareclass) #footprintMapLegend { right: 56px; }
 /* With the talk circle over the map (profile/footprint/ and the Location Impacts on other pages), the legend moves from
    the upper right, where the circle is, to the lower left under the panel, 76px up so the talk circle's icon fits below
    it (talk-circle.js dock), and the zoom buttons from the lower right, where the voice widget's controls are, to the

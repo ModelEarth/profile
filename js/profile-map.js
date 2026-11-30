@@ -46,12 +46,18 @@
 
     // A Leaflet map without scroll-wheel zoom (so the page scrolls past it), with the zoom buttons at the lower right
     // (options.zoomPosition to move them). localsite hides Leaflet's lower right corner, so the profile-map class
-    // lets ../css/profile-map.css show it again.
+    // lets ../css/profile-map.css show it again. With options.mapControls, localsite's stack of map controls takes
+    // their place in the upper right (initMapControls() in localsite.js: zoom in and out and a close-X, and the search
+    // filters' toggle while their bar is hidden), given localsite's options for it, or true for none.
     function createMap(element, options) {
         options = options || {};
         const map = L.map(element, Object.assign({ scrollWheelZoom: false, zoomSnap: 0.25, minZoom: 2, zoomControl: false }, options.leaflet || {}));
         map.getContainer().classList.add("profile-map");
-        L.control.zoom({ position: options.zoomPosition || "bottomright" }).addTo(map);
+        if (options.mapControls && typeof window.initMapControls === "function") {
+            window.initMapControls(map, options.mapControls === true ? {} : options.mapControls);
+        } else {
+            L.control.zoom({ position: options.zoomPosition || "bottomright" }).addTo(map);
+        }
         return map;
     }
 
