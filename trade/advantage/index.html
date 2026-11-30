@@ -5,6 +5,8 @@
     <title>Import Dependency and Competitive Advantage</title>
     <link rel="shortcut icon" href="data:image/x-icon;," type="image/x-icon">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- The page's short name: the first tab of localsite's mini nav pill, and the name Claude hears for the page (localsite.js pageTabName()) -->
+    <meta name="page-tab" content="Trade Flows">
 
     <script>
     (function () {
@@ -263,6 +265,9 @@
             overflow: hidden;
         }
         .state-panel[data-open="true"] { width: 300px; }
+        /* It stops 63px above the map's bottom (51px below it, and .map-overlay's 12px), just above the bean and mini nav
+           pill in the map's lower left (localsite base.css #beanLayer) */
+        .state-panel { margin-bottom: 51px; }
         .panel-tabs {
             display: flex;
             align-items: center;
@@ -447,6 +452,7 @@
                 padding: 10px;
             }
             .state-panel[data-open="true"] { width: 100%; max-height: 360px; }
+            .state-panel { margin-bottom: 0; } /* Above the map here, away from its lower left */
         }
 
         /* Reports below the map */
@@ -569,10 +575,13 @@
             <button type="button" data-report="dependency" role="tab">Import dependency</button>
             <button type="button" data-report="advantage" role="tab">Competitive advantage</button>
         </div>
-        <div id="filter-dock-top"></div>
+        <div id="filter-dock-top" class="mapoverlay"></div>
     </div>
 
-    <div class="state-panel glass" data-open="false">
+    <!-- .mapoverlay (localsite base.css), as on project/goals: the filter panel, and the filters when they're above the map,
+         hide while the bean's panel (#beanPanel) or page tabs (the talk circle's #infoTabs) are open, and while the Earth map
+         is in use. The mini nav pill then holds the panel's States and Filters tabs to bring it back. -->
+    <div class="state-panel glass mapoverlay" data-open="false">
         <div class="panel-tabs" role="tablist" aria-label="Map panel">
             <button type="button" class="panel-tab" data-tab="states" role="tab"><i class="material-icons">format_list_numbered</i>States</button>
             <button type="button" class="panel-tab" data-tab="filters" role="tab"><i class="material-icons">tune</i>Filters</button>

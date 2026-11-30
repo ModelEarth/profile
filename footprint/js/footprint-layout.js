@@ -224,17 +224,22 @@
       wrap.before(mapHome);
       wrap.classList.replace('footprint-map-inline', 'footprint-map-stage');
       wrap.setAttribute('data-words-stay', ''); // The large words float over it, without fading it (voice-chat.js)
+      wrap.setAttribute('data-staged-background', ''); // Not this page's own: the mini nav pill's first tab brings that back
       fs.append(wrap);
     } else if (!show && mapHome) {
       wrap.classList.replace('footprint-map-stage', 'footprint-map-inline');
       wrap.removeAttribute('data-words-stay');
+      wrap.removeAttribute('data-staged-background');
       mapHome.replaceWith(wrap);
       mapHome = null;
     }
     showSection(MAP_SECTION, show, menuRoot);
     updateSectionMenu(menuRoot);
+    window.renderMiniNavPill?.(); // Its first tab, the page's own, is current again or not
     await mapAdding;
   }
+  // The mini nav pill's tab for this page (localsite.js showPageBackground) puts the map back where it came from.
+  document.addEventListener('fullscreen:current', () => { if (mapHome) stageMap(false).catch((e) => console.warn('footprint-layout:', e.message)); });
   function borrow(name) {
     if (!stageTabs) return; // Opened from the hash while being made: stageTables borrows it after
     const tab = STAGE_TABS.find(t => t[0] === name), panel = stageTabs.tab(name)?.panel;
