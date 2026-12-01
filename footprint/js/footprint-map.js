@@ -71,8 +71,9 @@
     <div id="footprintMapTooltip" class="map-tooltip"></div>`;
 
   // Zoom buttons and a close-X for the map view in its upper right (mapControls: localsite's initMapControls()). The
-  // close-X closes #fullscreen where the map fills it (profile/footprint/), else the map.
-  const mapView = holder.closest('#fullscreen.footprint-map-wrap') || holder;
+  // close-X closes #fullscreen where the map fills it (profile/footprint/), else the map's box (.footprint-map-inline,
+  // js/footprint-layout.js). Either way the section menu's "Impact Map" is unchecked then, and checking it opens it again.
+  const mapView = holder.closest('#fullscreen.footprint-map-wrap') || holder.parentElement || holder;
   const map = PM.createMap('footprintMapCanvas', { leaflet: { worldCopyJump: false, minZoom: 1.5 }, mapControls: { view: mapView } }).fitBounds(WORLD_BOUNDS);
   const tiles = PM.basemap(map, { attributionPrefix: 'Data: Cornerstone EEIO 2026-rc | ' });
   const tooltip = PM.tooltip(document.getElementById('footprintMapTooltip'));

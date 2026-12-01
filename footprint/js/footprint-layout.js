@@ -118,11 +118,14 @@
   function sectionItems(root) {
     return root.querySelectorAll('#footprintWidgetList .menuToggleItem[data-section]');
   }
+  // A section is hidden by the menu (footprint-hidden), and the Impact Map also by its map controls' close-X, which
+  // closes the map view around it (.mapViewClosed, localsite.js initMapControls())
+  const sectionHidden = section => !section || section.classList.contains('footprint-hidden') || !!section.closest('.mapViewClosed');
   function updateSectionMenu(root) {
     let anyHidden = false;
     sectionItems(root).forEach(item => {
       const section = document.getElementById(item.dataset.section);
-      const hidden = !section || section.classList.contains('footprint-hidden');
+      const hidden = sectionHidden(section);
       item.classList.toggle('is-active', !hidden);
       if (hidden) anyHidden = true;
     });
@@ -135,6 +138,8 @@
       return;
     }
     section.classList.toggle('footprint-hidden', !show);
+    // The map view closed by the map's close-X opens again with it
+    if (show && section.closest('.mapViewClosed')) window.togglePageMap?.();
     // Charts drawn while hidden have no size, so they redraw at the shown size
     if (show) window.dispatchEvent(new Event('resize'));
   }
@@ -146,13 +151,34 @@
         showSection(item.dataset.section, shownSections.includes(item.dataset.section), root);
       });
     }
-    const closeMenu = () => { menu.style.display = 'none'; toggle.setAttribute('aria-expanded', 'false'); };
+    let hoverOpened = false, hoverTimer = null;
+    const closeMenu = () => { menu.style.display = 'none'; toggle.setAttribute('aria-expanded', 'false'); hoverOpened = false; };
+    const openMenu = () => { menu.style.display = ''; toggle.setAttribute('aria-expanded', 'true'); updateSectionMenu(root); };
     toggle.addEventListener('click', event => {
-      const open = menu.style.display === 'none';
-      menu.style.display = open ? '' : 'none';
-      toggle.setAttribute('aria-expanded', String(open));
-      updateSectionMenu(root);
+      clearTimeout(hoverTimer);
+      const open = menu.style.display === 'none' || hoverOpened; // A click on a list the hover opened keeps it open
+      hoverOpened = false;
+      if (open) openMenu(); else closeMenu();
       event.stopPropagation();
+    });
+    // Hovering the icon opens the list too, and leaving the icon and list closes it, unless a click opened it. Where the
+    // layout is embedded in another page (engine/index.html) that's at once. On profile/footprint/ (its own page, with
+    // the Impact Map filling #fullscreen) the pointer has to rest on the icon for 2 seconds, so passing over it doesn't.
+    const holder = root.querySelector('#footprintWidgetHolder');
+    const hoverDelay = document.querySelector('#fullscreen.footprint-map-wrap') ? 2000 : 0;
+    holder.addEventListener('mouseenter', () => {
+      if (menu.style.display !== 'none') return;
+      clearTimeout(hoverTimer);
+      hoverTimer = setTimeout(() => {
+        if (menu.style.display !== 'none' || !toggle.matches(':hover')) return;
+        openMenu();
+        hoverOpened = true;
+      }, hoverDelay);
+    });
+    toggle.addEventListener('mouseleave', () => clearTimeout(hoverTimer));
+    holder.addEventListener('mouseleave', () => {
+      clearTimeout(hoverTimer);
+      if (hoverOpened) closeMenu();
     });
     toggle.addEventListener('keydown', event => {
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle.click(); }
@@ -164,7 +190,7 @@
         sectionItems(root).forEach(other => showSection(other.dataset.section, true, root));
       } else {
         const section = document.getElementById(item.dataset.section);
-        showSection(item.dataset.section, !section || section.classList.contains('footprint-hidden'), root);
+        showSection(item.dataset.section, sectionHidden(section), root);
       }
       updateSectionMenu(root);
       closeMenu();

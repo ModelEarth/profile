@@ -75,8 +75,10 @@
    and the talk circle (101) in #fullscreen. data-words-stay keeps it in view under the words (voice-chat.js). */
 #fullscreen > #footprintMap { isolation: isolate; }
 
-/* Added by the section menu on pages without their own map: within the page's width, under the menu */
-.footprint-map-inline { position: relative; display: flex; flex-direction: column; clear: both; min-height: 560px; margin: 0 0 20px;
+/* Added by the section menu on pages without their own map: within the page's width, under the menu. Its own stacking
+   context (isolation), so Leaflet's panes and the map's controls (z-index 400 to 1001) stay under the menu's list
+   (#footprintWidgetHolder, z-index 5) opening over it. */
+.footprint-map-inline { position: relative; isolation: isolate; display: flex; flex-direction: column; clear: both; min-height: 560px; margin: 0 0 20px;
   border: 1px solid var(--border-subtle, #e2e8f0); border-radius: 8px; overflow: hidden; }
 @media (max-width: 760px) { .footprint-map-inline { min-height: 0; } }
 
