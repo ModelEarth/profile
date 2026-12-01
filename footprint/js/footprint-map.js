@@ -79,6 +79,10 @@
   const tooltip = PM.tooltip(document.getElementById('footprintMapTooltip'));
   PM.keepOffMap(document.getElementById('footprintMapPanel'));
   PM.keepOffMap(document.getElementById('footprintMapLegend'));
+  // On profile/footprint/, where the map fills #fullscreen, the panel and legend at its left are content over the map
+  // (.mapoverlay, localsite base.css): they step aside while page tabs (the talk circle's #infoTabs) or the bean's panel
+  // are open over it, and come back as they close.
+  if (holder.closest('#fullscreen.footprint-map-wrap')) ['footprintMapPanel', 'footprintMapLegend'].forEach(id => document.getElementById(id).classList.add('mapoverlay'));
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => map.invalidateSize()).observe(holder);
 
   // ---- State ----

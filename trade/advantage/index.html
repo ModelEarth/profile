@@ -567,7 +567,9 @@
      staying in view and clickable, and the tooltip stays as it is. -->
 <div id="earthPlayPauseButton" class="earthPlay playPauseButton" role="button" tabindex="0" title="Play" aria-label="Play"><i class="material-icons play-pause-icon" aria-hidden="true">play_arrow</i></div>
     <div class="map-overlay" data-words-dim="0.7">
-    <div class="map-toolbar">
+    <!-- The toolbar is .mapoverlay too (localsite base.css): it hides with the filter panel below while the bean's panel or
+         page tabs (#infoTabs) are open, and while the Earth map is in use. -->
+    <div class="map-toolbar mapoverlay">
         <div id="trade-viz-links"></div>
         <!-- Moved into #trade-viz-links in place of #dependency-link -->
         <div class="segmented" id="report-mode" role="tablist" aria-label="Map view">
