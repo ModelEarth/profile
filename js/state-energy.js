@@ -10,6 +10,8 @@
 // A button after the Resource Mix by State heading switches its bars to the eGRID subregions and back.
 // Markup and CSS: #stateEnergy (after #industryHeader) in info/template-charts.html, shown by body.energyView.
 // When the page has #heroBottomEnergy (info/index.html), the title, intro and summary cards move to the bottom of the hero.
+// Electricity Prices (after the resource mix): EIA average retail prices by state and sector, from eia-price-data.js,
+// which profile/state/eia_prices_to_js.py builds from the EIA API. Buttons switch the sector. The view still shows without it.
 // Data: egrid-data.js, loaded the first time the view is shown. Built by egrid_to_js.py from the eGRID workbooks in
 // https://github.com/ModelEarth/useeio-json/tree/main/egrid
 // Resides in profile/js. localsite.js loads this file after naics.js. Plan: profile/state/PLAN.md
@@ -29,6 +31,8 @@
   let mixAlphabetical = false; // All states: the bars by name instead of by CO2e rate. Clicking the US bar switches.
   let stateNamesPending = false;
   let mapColored = false; // The US states map in #geomap is colored by CO2e Mt
+  let priceReady = null;
+  let priceSector = "RES"; // The sector the Electricity Prices bars show: RES, COM, IND or ALL
 
   // The states in the hash, e.g. ["AL", "GA"] for state=AL,GA
   function energyStates(hash) {
@@ -57,6 +61,25 @@
       });
     }
     return egridReady;
+  }
+
+  // EIA retail prices. A missing file leaves the price section empty rather than stopping the view.
+  function loadPriceData() {
+    if (!priceReady) {
+      priceReady = new Promise(function(resolve) {
+        if (typeof eiaPriceData !== 'undefined') {
+          resolve(true);
+          return;
+        }
+        loadScript(local_app.localsite_root() + '../profile/js/eia-price-data.js', function() {
+          resolve(typeof eiaPriceData !== 'undefined');
+        });
+      });
+    }
+    return priceReady;
+  }
+  function hasPrices() {
+    return typeof eiaPriceData !== 'undefined';
   }
 
   // State names come from the #state_select options in map/filter.html, which localsite.js loads asynchronously
@@ -179,7 +202,20 @@
       + card("Nameplate capacity", formatNumber(st.capacity / 1000, 1) + " GW", formatNumber(st.capacity, 0) + " MW")
       + card("CO<sub>2</sub>e emissions", formatNumber(st.co2e / 1e6, 1) + " Mt", "Million metric tons")
       + card("CO<sub>2</sub>e rate", formatNumber(st.co2eRate, 0) + " <span style='font-size:13px;font-weight:400'>kg/MWh</span>", rateSub)
-      + card("Renewables", formatPct(st.renewablePct, 1), (isUS ? "" : "US " + formatPct(us.renewablePct, 1) + " · ") + "Non-hydro " + formatPct(st.nonhydroRenewablePct, 1)));
+      + card("Renewables", formatPct(st.renewablePct, 1), (isUS ? "" : "US " + formatPct(us.renewablePct, 1) + " · ") + "Non-hydro " + formatPct(st.nonhydroRenewablePct, 1))
+      + priceCard(isUS ? "US" : (renderedStates.length === 1 ? renderedStates[0] : null)));
+  }
+  // Residential price card for one state (compared with the US) or the US. Several states get none,
+  // since a plain average of their prices would not weight them by sales.
+  function priceCard(state) {
+    if (!state || !hasPrices()) return "";
+    const record = state === "US" ? eiaPriceData.us : eiaPriceData.states[state];
+    const price = latestPrice(record, "RES");
+    if (price === null) return "";
+    const usPrice = latestPrice(eiaPriceData.us, "RES");
+    const diff = state === "US" || usPrice === null ? null : (price - usPrice) / usPrice;
+    return card("Residential price", formatCents(price) + " <span style='font-size:13px;font-weight:400'>per kWh</span>",
+      diff === null ? lastYear() + " average, EIA" : "US " + formatCents(usPrice) + " · " + formatPct(Math.abs(diff), 0) + (diff < 0 ? " lower" : " higher"));
   }
 
   // Stacked bar of generation by fuel. Negative net generation (e.g. pumped storage) is left out of the bar.
@@ -435,10 +471,166 @@
     mapColored = true;
   }
 
+  // ELECTRICITY PRICES (EIA)
+  const priceColors = ['#2f7ed8', '#d62728', '#2ca02c', '#9467bd', '#ff7f0e', '#17becf'];
+  function lastYear() {
+    return eiaPriceData.years[eiaPriceData.years.length - 1];
+  }
+  function sectorLabel(sector) {
+    const found = eiaPriceData.sectors.find(s => s.id === sector);
+    return found ? found.label : sector;
+  }
+  function formatCents(value) {
+    return value === null || value === undefined ? "–" : formatNumber(value, 2) + "¢";
+  }
+  // The newest annual price, or null
+  function latestPrice(record, sector) {
+    const series = record && record.annual[sector];
+    return series ? series[series.length - 1] : null;
+  }
+  // The first year with a price and the change from it to the latest year, as a fraction
+  function priceChange(record, sector) {
+    const series = (record && record.annual[sector]) || [];
+    const first = series.findIndex(v => v !== null);
+    const last = series[series.length - 1];
+    if (first < 0 || last === null || !series[first]) return null;
+    return {year: eiaPriceData.years[first], change: (last - series[first]) / series[first]};
+  }
+  // e.g. "Sep 2026"
+  function monthLabel(period) {
+    const parts = String(period).split("-");
+    const d = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
+    return d.toLocaleString(undefined, {month: "short", year: "numeric"});
+  }
+
+  // Buttons for the sector the bars show, placed after the Electricity Prices heading
+  function renderPriceSectors() {
+    setHtml("stateEnergyPriceSectors", eiaPriceData.sectors.map(s =>
+      "<button type='button' class='btn btn-med energy-price-sector" + (s.id === priceSector ? " active" : "") + "' data-sector='" + s.id
+      + "' aria-pressed='" + (s.id === priceSector) + "'>" + escapeHtml(s.label) + "</button>").join(""));
+  }
+
+  // Bars of cents per kWh. A row with a state opens that state's view.
+  function priceRows(rows) {
+    const max = Math.max.apply(null, rows.map(r => r.price || 0)) || 1;
+    return rows.map(function(row) {
+      const attrs = row.state ? " energy-price-link' data-state='" + row.state + "' role='button' tabindex='0' title='" + escapeHtml("View " + row.label) + "'" : "'";
+      return "<div class='energy-rate-row " + row.cls + attrs + "><div>" + escapeHtml(row.label) + "</div>"
+        + "<div class='energy-rate-track'><div class='energy-rate-fill' style='width:" + ((row.price || 0) / max * 100) + "%"
+        + (row.color ? ";background:" + row.color : "") + "'></div></div>"
+        + "<div class='energy-rate-value'>" + formatCents(row.price) + "</div></div>";
+    }).join("");
+  }
+
+  // Line chart of annual prices: one line per state, and the US dashed
+  function priceTrend(lines) {
+    const years = eiaPriceData.years;
+    const values = [].concat.apply([], lines.map(l => l.values)).filter(v => v !== null);
+    if (!values.length) return "";
+    const W = 640, H = 210, left = 40, right = 92, top = 12, bottom = 34;
+    let lo = Math.floor(Math.min.apply(null, values)), hi = Math.ceil(Math.max.apply(null, values));
+    if (hi - lo < 2) { lo -= 1; hi += 1; }
+    const x = i => left + (W - left - right) * i / Math.max(years.length - 1, 1);
+    const y = v => top + (H - top - bottom) * (hi - v) / (hi - lo);
+    const step = Math.max(1, Math.ceil((hi - lo) / 4));
+    let grid = "";
+    for (let v = lo; v <= hi; v += step) {
+      grid += "<line x1='" + left + "' x2='" + (W - right) + "' y1='" + y(v) + "' y2='" + y(v) + "' class='energy-trend-grid'/>"
+        + "<text x='" + (left - 6) + "' y='" + (y(v) + 4) + "' text-anchor='end'>" + v + "¢</text>";
+    }
+    years.forEach(function(year, i) {
+      if (i % 2 === 0 || i === years.length - 1) grid += "<text x='" + x(i) + "' y='" + (H - 8) + "' text-anchor='middle'>" + year + "</text>";
+    });
+    const ends = [];
+    const paths = lines.map(function(line) {
+      let d = "", lastIndex = -1;
+      line.values.forEach(function(v, i) {
+        if (v === null) return;
+        d += (lastIndex < 0 || lastIndex !== i - 1 ? "M" : "L") + x(i).toFixed(1) + "," + y(v).toFixed(1);
+        lastIndex = i;
+      });
+      if (lastIndex >= 0) ends.push({line: line, x: x(lastIndex) + 6, y: y(line.values[lastIndex]) + 4, value: line.values[lastIndex]});
+      return "<path d='" + d + "' fill='none' stroke='" + line.color + "' stroke-width='2.5'" + (line.dashed ? " stroke-dasharray='5 4'" : "") + "/>";
+    }).join("");
+    // Labels at the line ends, at least 14 units apart so close prices do not overlap
+    ends.sort((a, b) => a.y - b.y).forEach((end, i) => { if (i && end.y - ends[i - 1].y < 14) end.y = ends[i - 1].y + 14; });
+    const labels = ends.map(end => "<text x='" + end.x + "' y='" + end.y + "' fill='" + end.line.color + "'>"
+      + escapeHtml(end.line.short) + " " + formatNumber(end.value, 1) + "¢</text>").join("");
+    return "<svg class='energy-trend' viewBox='0 0 " + W + " " + H + "' role='img' aria-label='" + escapeHtml(sectorLabel(priceSector) + " electricity price by year") + "'>"
+      + grid + paths + labels + "</svg>";
+  }
+
+  // The selected states and the US: latest prices, the trend since 2015 and the latest month
+  function renderStatePrices(states) {
+    if (!hasPrices()) return clearPrices();
+    renderPriceSectors();
+    const priced = states.filter(state => eiaPriceData.states[state]);
+    const us = eiaPriceData.us;
+    const sector = priceSector;
+    setText("stateEnergyPricesTitle", "Electricity Prices");
+    // Each state's bar matches its line in the chart below
+    const rows = priced.map((state, i) => ({label: stateName(state), price: latestPrice(eiaPriceData.states[state], sector), cls: "energy-rate-state",
+      color: priceColors[i % priceColors.length]}))
+      .concat([{label: "United States", price: latestPrice(us, sector), cls: "energy-rate-us"}]);
+    const lines = priced.slice(0, priceColors.length).map((state, i) => ({short: state, values: eiaPriceData.states[state].annual[sector] || [], color: priceColors[i]}))
+      .concat([{short: "US", values: us.annual[sector] || [], color: "#888", dashed: true}]);
+    // e.g. "Since 2015: Georgia +38%, US +29%."
+    const changes = priced.concat(["US"]).map(function(state) {
+      const c = priceChange(state === "US" ? us : eiaPriceData.states[state], sector);
+      return c ? escapeHtml(state === "US" ? "US" : stateName(state)) + " " + formatChange(c.change) : "";
+    }).filter(Boolean);
+    // The latest month, and the same month a year earlier
+    const months = eiaPriceData.months;
+    const monthNotes = priced.concat(["US"]).map(function(state) {
+      const series = ((state === "US" ? us : eiaPriceData.states[state]).monthly[sector]) || [];
+      const now = series[series.length - 1], before = series[0];
+      if (now === null || now === undefined) return "";
+      return escapeHtml(state === "US" ? "US" : stateName(state)) + " " + formatCents(now)
+        + (before ? " (" + formatChange((now - before) / before) + " from " + monthLabel(months[0]) + ")" : "");
+    }).filter(Boolean);
+    setHtml("stateEnergyPrices", priceRows(rows)
+      + "<div class='energy-note'>" + escapeHtml(sectorLabel(sector)) + " average retail price, cents per kWh, " + lastYear() + ". "
+      + (priced.length < states.length ? "EIA has no prices for " + escapeHtml(stateNames(states.filter(s => !eiaPriceData.states[s]))) + ". " : "")
+      + "Prices are what customers pay, set by each state's utilities and regulators.</div>"
+      + "<h4 class='energy-trend-title'>" + escapeHtml(sectorLabel(sector)) + " price by year</h4>" + priceTrend(lines)
+      + "<div class='energy-note'>" + (changes.length ? "Since " + eiaPriceData.years[0] + ": " + changes.join(", ") + ". " : "")
+      + (monthNotes.length ? "Latest month, " + monthLabel(months[months.length - 1]) + ": " + monthNotes.join(", ") + "." : "") + "</div>");
+  }
+
+  // Every state from the highest price to the lowest. Choosing a state opens its view.
+  function renderNationalPrices() {
+    if (!hasPrices()) return clearPrices();
+    renderPriceSectors();
+    const sector = priceSector;
+    const states = Object.keys(eiaPriceData.states)
+      .map(state => ({state: state, label: stateName(state), price: latestPrice(eiaPriceData.states[state], sector), cls: "energy-rate-state"}))
+      .filter(row => row.price !== null)
+      .sort((a, b) => b.price - a.price);
+    setText("stateEnergyPricesTitle", "Electricity Prices by State");
+    const usChange = priceChange(eiaPriceData.us, sector);
+    setHtml("stateEnergyPrices", priceRows([{label: "United States", price: latestPrice(eiaPriceData.us, sector), cls: "energy-rate-us"}]
+      .concat(states))
+      + "<div class='energy-note'>" + escapeHtml(sectorLabel(sector)) + " average retail price, cents per kWh, " + lastYear()
+      + ", from the highest to the lowest. Click a state to compare it with its resource mix."
+      + (usChange ? " The US price changed " + formatChange(usChange.change) + " since " + usChange.year + "." : "") + "</div>");
+  }
+
+  function clearPrices() {
+    ["stateEnergyPrices", "stateEnergyPriceSectors"].forEach(id => setHtml(id, ""));
+    setText("stateEnergyPricesTitle", "");
+  }
+  // Redraws the price section for the view on screen
+  function renderPrices() {
+    if (renderedView === "US") renderNationalPrices();
+    else if (renderedView) renderStatePrices(renderedStates);
+  }
+
   function renderSource() {
     setHtml("stateEnergySource", "Source: US EPA <a href='https://www.epa.gov/egrid' target='_blank' rel='noopener'>eGRID</a> "
       + egridData.year + " (state, subregion and plant data) and the eGRID " + egridData.compareYear + " to " + egridData.year + " subregion comparison. "
-      + "<a href='https://github.com/ModelEarth/useeio-json/tree/main/egrid' target='_blank' rel='noopener'>Workbooks</a>");
+      + "<a href='https://github.com/ModelEarth/useeio-json/tree/main/egrid' target='_blank' rel='noopener'>Workbooks</a>"
+      + (hasPrices() ? "<br>Prices: US EIA <a href='https://www.eia.gov/electricity/data.php' target='_blank' rel='noopener'>retail sales of electricity</a> "
+        + "(Forms EIA-826, EIA-861 and EIA-861M), updated " + escapeHtml(eiaPriceData.updated) + "." : ""));
   }
 
   // One or more states, e.g. AL,GA. The summary cards total the states.
@@ -456,6 +648,7 @@
     if (!states.length) {
       setText("stateEnergyIntro", missingNote.trim());
       ["stateEnergyCards", "stateEnergyMix", "stateEnergyRates", "stateEnergyTableIntro"].forEach(id => setHtml(id, ""));
+      clearPrices();
       if (energyTable) {
         energyTable.destroy();
         energyTable = null;
@@ -469,6 +662,7 @@
       + "<a href='#' class='energyNationalLink'>View all states</a>");
     renderCards(st, us);
     renderStateMix(states, st, us);
+    renderStatePrices(states);
     renderStateRates(states, st, us);
     renderStateTable(states);
   }
@@ -485,6 +679,7 @@
     renderSource();
     renderCards(us, us);
     renderNationalMix(us);
+    renderNationalPrices();
     renderNationalRates(us);
     renderNationalTable();
   }
@@ -513,7 +708,7 @@
       colorStateMap(); // Back to the energy view, which is still rendered
     }
     if (!active || view === renderedView) return;
-    loadEgridData().then(function() {
+    Promise.all([loadEgridData(), loadPriceData()]).then(function() {
       onElmReady("#stateEnergy", function() {
         const current = getHash();
         if (!isEnergyView(current) || energyViewFor(current) !== view) return; // The hash changed while loading
@@ -541,6 +736,17 @@
       toggleMixOrder();
       return;
     }
+    const sectorButton = e.target.closest(".energy-price-sector");
+    if (sectorButton) {
+      priceSector = sectorButton.dataset.sector;
+      renderPrices();
+      return;
+    }
+    const priceRow = e.target.closest(".energy-price-link[data-state]");
+    if (priceRow) {
+      goHash({'state': priceRow.dataset.state});
+      return;
+    }
     // The national model has the energy use indicators (ENRG, NNRG, RNRG)
     if (e.target.closest(".energyNationalLink")) {
       e.preventDefault();
@@ -552,7 +758,7 @@
   });
   document.addEventListener("keydown", function(e) {
     if (!e.target.closest || (e.key !== "Enter" && e.key !== " ")) return;
-    const stateRow = e.target.closest(".energy-mix-compact[data-state]");
+    const stateRow = e.target.closest(".energy-mix-compact[data-state], .energy-price-link[data-state]");
     if (stateRow) {
       e.preventDefault();
       goHash({'state': stateRow.dataset.state});
